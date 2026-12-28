@@ -18,7 +18,7 @@ import subprocess
 import time
 from pathlib import Path
 
-VERSION = '0.2.1'
+VERSION = '0.2.2'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'

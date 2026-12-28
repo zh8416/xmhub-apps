@@ -92,7 +92,7 @@ def _serve_media(environ, start_response, owner):
                ('Accept-Ranges', 'bytes'),
                ('Cache-Control', 'private, max-age=3600'),
                ('X-Content-Type-Options', 'nosniff')]
-    if status == '206':
+    if status.startswith('206'):
         headers += [('Content-Range', 'bytes %d-%d/%d' % (start, end, size)),
                     ('Content-Length', str(end - start + 1))]
     else:
