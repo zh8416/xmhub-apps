@@ -1,0 +1,198 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="plugin-base-path" content="__COMMUNITY_BASE_PATH__" />
+  <meta name="plugin-inline-selector" content="[data-workbench-root]" />
+  <meta name="plugin-ui-engine" content="react-hyperglass" />
+  <meta name="m5c-ui-engine" content="react-hyperglass" />
+  <meta name="theme-color" content="#F2F5F9" />
+  <title>存储与重复文件治理</title>
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <script src="./theme-init.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=24864529a2b93a19" />
+  <style>[hidden]{display:none!important}</style>
+</head>
+<body>
+  <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
+    <div class="hg-app-shell" id="storageAppShell" data-testid="standalone-workbench-storage">
+      <div class="hg-desktop-scrollport" id="storageScrollport" data-hg-scroll-container="true">
+        <header class="hg-topbar">
+          <div class="hg-topbar-inner">
+            <div class="hg-brand-zone">
+              <img class="hg-brand-logo" src="./icon.png" alt="" />
+              <h1 class="hg-brand-title">存储与重复文件治理</h1>
+            </div>
+            <div class="hg-topbar-actions">
+              <button id="refresh" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-label="刷新扫描">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                <span>重新扫描</span>
+              </button>
+            </div>
+          </div>
+        </header>
+
+        <main class="hg-main">
+          <div class="hg-status-strip" role="status">
+            <span class="hg-status-chip" id="stripMode">模式：只读分析</span>
+            <span class="hg-status-chip" id="stripTime">扫描时间：—</span>
+            <span class="hg-status-chip" id="stripChannel">通道：—</span>
+          </div>
+
+          <div class="hg-wb-toolbar">
+            <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="存储治理功能页签">
+              <button type="button" class="hg-segmented-btn is-active" data-page="overview" role="tab" aria-current="page">概览</button>
+              <button type="button" class="hg-segmented-btn" data-page="dup" role="tab">重复文件</button>
+              <button type="button" class="hg-segmented-btn" data-page="large" role="tab">大文件</button>
+              <button type="button" class="hg-segmented-btn" data-page="trash" role="tab">回收站</button>
+              <button type="button" class="hg-segmented-btn" data-page="smart" role="tab">硬盘健康</button>
+              <button type="button" class="hg-segmented-btn" data-page="about" role="tab">说明</button>
+            </div>
+          </div>
+
+          <p id="error" class="hg-modal-warn-box" role="alert" hidden></p>
+          <p id="pending" class="hg-modal-info-box" role="status" hidden></p>
+
+          <section id="page-overview" class="hg-workbench-stack page is-active" role="tabpanel">
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div class="hg-dm-panel-title-wrap">
+                  <span class="hg-dm-section-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="7" rx="2"></rect><rect x="2" y="14" width="20" height="7" rx="2"></rect><line x1="6" y1="6.5" x2="6.01" y2="6.5"></line><line x1="6" y1="17.5" x2="6.01" y2="17.5"></line></svg></span>
+                  <div><h2 class="hg-dm-panel-title">空间与索引概览</h2><p class="hg-plugin-kicker">基于系统实时容量与官方索引库的只读统计</p></div>
+                </div>
+                <span id="ovPill" class="hg-dm-status-pill hg-pill-neutral">读取中</span>
+              </div>
+              <div id="ovSummary" class="hg-plugin-info-list"></div>
+              <div class="hg-wb-toolbar">
+                <span class="hg-field-hint">仅统计机主自己的数据目录，不排查系统文件。</span>
+                <div class="hg-wb-actions">
+                  <button id="btnScope" class="hg-btn hg-btn-glass hg-btn-sm" type="button">调整扫描范围</button>
+                </div>
+              </div>
+            </section>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div class="hg-dm-panel-title-wrap">
+                  <span class="hg-dm-section-icon" aria-hidden="true"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path></svg></span>
+                  <div><h2 class="hg-dm-panel-title">挂载容量</h2><p class="hg-plugin-kicker">只读读取 df 结果</p></div>
+                </div>
+              </div>
+              <div id="ovCapacity" class="hg-plugin-info-list"></div>
+            </section>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div class="hg-dm-panel-title-wrap">
+                  <div><h2 class="hg-dm-panel-title">按文件类型占用</h2><p class="hg-plugin-kicker">来自官方全文索引，不包含隐藏文件</p></div>
+                </div>
+              </div>
+              <div id="ovTypes" class="hg-plugin-info-list"></div>
+            </section>
+            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.1.0 · 存储与重复文件治理</footer>
+          </section>
+
+          <section id="page-dup" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div class="hg-dm-panel-title-wrap">
+                  <div><h2 class="hg-dm-panel-title">重复文件分组</h2><p class="hg-plugin-kicker">来自官方 dupcheck 缓存，仅展示不删除</p></div>
+                </div>
+                <span id="dupPill" class="hg-dm-status-pill hg-pill-neutral">读取中</span>
+              </div>
+              <div id="dupRows" class="hg-plugin-info-list"></div>
+            </section>
+            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.1.0 · 存储与重复文件治理</footer>
+          </section>
+
+          <section id="page-large" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div class="hg-dm-panel-title-wrap">
+                  <div><h2 class="hg-dm-panel-title">大文件排行</h2><p class="hg-plugin-kicker">来自官方全文索引，按体积从大到小排列</p></div>
+                </div>
+              </div>
+              <div id="largeRows" class="hg-plugin-info-list"></div>
+            </section>
+            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.1.0 · 存储与重复文件治理</footer>
+          </section>
+
+          <section id="page-trash" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div class="hg-dm-panel-title-wrap">
+                  <div><h2 class="hg-dm-panel-title">回收站概览</h2><p class="hg-plugin-kicker">只读统计，清空请到系统文件管理</p></div>
+                </div>
+              </div>
+              <div id="trashRows" class="hg-plugin-info-list"></div>
+            </section>
+            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.1.0 · 存储与重复文件治理</footer>
+          </section>
+
+          <section id="page-smart" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div class="hg-dm-panel-title-wrap">
+                  <div><h2 class="hg-dm-panel-title">硬盘健康</h2><p class="hg-plugin-kicker">smartctl 实时摘要与系统历史记录</p></div>
+                </div>
+              </div>
+              <div id="smartRows" class="hg-plugin-info-list"></div>
+            </section>
+            <footer class="hg-plugin-kicker" id="smartVersion">插件版本 0.1.0 · 存储与重复文件治理</footer>
+          </section>
+
+          <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div class="hg-dm-panel-title-wrap">
+                  <div><h2 class="hg-dm-panel-title">操作说明</h2><p class="hg-plugin-kicker">关于当前版本的能力边界</p></div>
+                </div>
+              </div>
+              <div class="hg-modal-body" style="padding:0">
+                <h3 class="hg-dm-panel-title" style="font-size:14px">当前是只读分析版本</h3>
+                <p>本插件只读取系统自带的索引缓存、回收站记录与硬盘 SMART 信息，不会修改任何官方数据库，也不会删除、移动你的任何文件。结果在 5 分钟内复用缓存，点右上角「重新扫描」可立即刷新。</p>
+                <h3 class="hg-dm-panel-title" style="font-size:14px">只扫描用户自己的数据</h3>
+                <p>重复文件、大文件与类型统计严格限定在机主数据目录（<code>/home/机主ID/pool0/data/</code>）之内，可在「概览」点「调整扫描范围」进一步收窄到 <code>ISCSI</code> 等具体文件夹。系统目录（Docker、插件、配置、备份等）一律不纳入排查。</p>
+                <h3 class="hg-dm-panel-title" style="font-size:14px">数据来源</h3>
+                <ul>
+                  <li><strong>重复文件</strong>：系统 dupcheck 缓存，按内容哈希分组，显示每组可释放空间。</li>
+                  <li><strong>大文件排行</strong>：系统 findex 全文索引，按体积排序并回溯目录路径。</li>
+                  <li><strong>回收站</strong>：系统回收站记录，仅统计数量与体积。</li>
+                  <li><strong>硬盘健康</strong>：系统 SMART 历史与 <code>smartctl</code> 只读摘要。</li>
+                </ul>
+                <h3 class="hg-dm-panel-title" style="font-size:14px">后续计划</h3>
+                <p>在只读统计验证稳定后，再逐步增加「安全清理」（先移入待删目录、二次确认、支持撤销）与「空间变化提醒」等功能。</p>
+              </div>
+            </section>
+            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.1.0 · 存储与重复文件治理</footer>
+          </section>
+        </main>
+      </div>
+
+      <div id="toastHost" class="hg-toast-host" hidden>
+        <div id="toast" class="hg-toast-banner hg-modal-info-box" role="status"><span class="hg-toast-text"></span></div>
+      </div>
+
+      <div id="scopeModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="scopeTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="scopeTitle" class="hg-modal-title">调整扫描范围</h2>
+              <p class="hg-modal-subtitle">仅可在自己的数据目录内选择，系统目录不会纳入</p>
+            </div>
+            <button type="button" class="hg-modal-close-btn" data-scope-close aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <div id="scopeOptions" class="hg-plugin-info-list"></div>
+            <p class="hg-field-hint">不选具体文件夹表示扫描全部用户数据；勾选一个或多个文件夹后只统计这些目录。</p>
+          </div>
+          <div class="hg-modal-footer">
+            <button type="button" class="hg-btn hg-btn-glass" data-scope-close>取消</button>
+            <button type="button" id="scopeSave" class="hg-btn hg-btn-primary">保存范围</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="app.js?v=0.1.0" defer></script>
+</body>
+</html>
