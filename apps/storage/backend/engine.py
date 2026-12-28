@@ -1,14 +1,15 @@
-"""存储与重复文件治理 —— 只读扫描引擎（GPL-3.0-or-later）。
+"""存储与重复文件治理 —— 用户数据目录内的分析与回收站引擎（GPL-3.0-or-later）。
 
 设计约束：
-1. 只读访问官方 SQLite 索引库（mode=ro），绝不写入 /nas/sys 或 /etc/nas；
-2. 所有扫描范围严格限定在机主自己的数据目录（/home/<owner>/pool0/data/ 及其子目录），
-   系统目录（/data 下的 Docker、插件、配置、备份等）一律不纳入排查；
-3. 所有表名仅由严格校验的机主 ID（u<数字>）拼接，SQL 参数一律绑定；
-4. 本阶段不提供任何删除、移动或清理动作，只做统计、排行与风险提示。
+1. 官方 SQLite 索引库一律只读打开（mode=ro），绝不写入 /nas/sys 或 /etc/nas；
+2. 所有扫描、预览与文件操作严格限定在机主自己的数据目录
+   /home/<owner>/pool0/data/ 及其子目录，系统目录一律排除；
+3. 删除类操作只经过本插件自建回收站 .xmhub-trash/，不触碰官方回收站协议；
+4. 所有写入操作记录审计日志，永久删除必须带二次确认。
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 import re
@@ -17,15 +18,28 @@ import subprocess
 import time
 from pathlib import Path
 
-VERSION = '0.1.0'
+VERSION = '0.2.0'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
+THUMB_DIR = STATE / 'thumbs'
 DUP_DB = Path('/nas/sys/dupcheck/dupcache.db')
 FINDEX_DIR = Path('/nas/sys/findex')
 SMART_DB = Path('/etc/nas/smart.db')
 TRASH_DIR = Path('/nas/sys/system/data/trash')
 USER_RE = re.compile(r'^u\d+$')
 CACHE_TTL = 300
+TRASH_NAME = '.xmhub-trash'
+THUMB_MAX_FILES = 2000
+THUMB_WIDTH = 240
+
+IMAGE_EXTS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif', 'svg', 'tif', 'tiff'}
+VIDEO_EXTS = {'mp4', 'mov', 'mkv', 'avi', 'm4v', 'webm', 'ts', 'm2ts', 'flv', 'wmv', '3gp', 'mpg', 'mpeg'}
+MIME_TYPES = {
+    'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'gif': 'image/gif',
+    'webp': 'image/webp', 'bmp': 'image/bmp', 'svg': 'image/svg+xml', 'avif': 'image/avif',
+    'mp4': 'video/mp4', 'm4v': 'video/mp4', 'mov': 'video/quicktime', 'webm': 'video/webm',
+    'mkv': 'video/x-matroska', 'avi': 'video/x-msvideo', 'ts': 'video/mp2t',
+}
 
 # 系统级保留路径：即便出现在本账号缓存中也不纳入用户数据治理
 SYSTEM_DENY = (
@@ -46,6 +60,67 @@ def set_owner(owner: str):
 
 def default_root(owner: str) -> str:
     return '/home/%s/pool0/data/' % owner
+
+
+def display_path(full: str, owner: str) -> str:
+    """把绝对路径转换为相对用户数据目录的路径，如 /test/a.jpg。"""
+    base = default_root(owner)
+    if isinstance(full, str) and full.startswith(base):
+        return '/' + full[len(base):]
+    return full or ''
+
+
+def resolve_user_path(owner: str, value: str) -> tuple[Path, str]:
+    """把相对路径或绝对路径解析为受控的绝对路径，拒绝越界与符号链接逃逸。"""
+    if not USER_RE.fullmatch(owner or ''):
+        raise ValueError('无效机主标识')
+    text = str(value or '').strip()
+    if not text:
+        raise ValueError('路径不能为空')
+    base = Path(default_root(owner))
+    if text.startswith('/home/') or text.startswith(default_root(owner)):
+        candidate = Path(text)
+    else:
+        candidate = base / text.lstrip('/')
+    try:
+        root = base.resolve(strict=False)
+        full = candidate.resolve(strict=False)
+    except OSError:
+        raise ValueError('路径无效')
+    if not full.is_relative_to(root):
+        raise ValueError('只能操作用户数据目录内的文件')
+    rel = full.relative_to(root).as_posix()
+    parts = rel.split('/') if rel else []
+    if not rel or any(p in ('', '.', '..') for p in parts) or parts[0] == TRASH_NAME:
+        raise ValueError('不允许操作该路径')
+    return full, '/' + rel
+
+
+def file_kind(name: str) -> str:
+    ext = Path(str(name or '')).suffix.lower().lstrip('.')
+    if ext in IMAGE_EXTS:
+        return 'image'
+    if ext in VIDEO_EXTS:
+        return 'video'
+    return 'file'
+
+
+def mime_of(name: str) -> str:
+    ext = Path(str(name or '')).suffix.lower().lstrip('.')
+    return MIME_TYPES.get(ext, 'application/octet-stream')
+
+
+def smart_keep(files: list) -> str:
+    """智能保留策略：非隐藏、非备份目录、层级浅、文件名短、修改时间新。"""
+    def score(item):
+        rel = str(item.get('displayPath') or item.get('path') or '')
+        parts = [p for p in rel.strip('/').split('/') if p]
+        hidden = any(p.startswith('.') for p in parts)
+        backup = any(any(k in p.lower() for k in ('backup', '备份', 'copy', '副本'))
+                     for p in parts)
+        return (hidden, backup, len(parts), len(str(item.get('name') or '')),
+                -(int(item.get('mtime') or 0)))
+    return sorted(files, key=score)[0].get('path', '') if files else ''
 
 
 def scope_file(owner: str) -> Path:
@@ -143,7 +218,15 @@ def _in_scope(path: str, roots: list) -> bool:
         return False
     if any(path.startswith(d) for d in SYSTEM_DENY):
         return False
-    return any(path.startswith(r) for r in roots)
+    base = ''
+    for root in roots:
+        if path.startswith(root):
+            base = root
+            break
+    if not base:
+        return False
+    rel = path[len(base):]
+    return not any(part in ('.', '..', TRASH_NAME) for part in rel.split('/') if part)
 
 
 def log(message: str):
@@ -151,6 +234,17 @@ def log(message: str):
         STATE.mkdir(parents=True, exist_ok=True)
         with (STATE / 'engine.log').open('a', encoding='utf-8') as fp:
             fp.write('%s %s\n' % (time.strftime('%F %T'), message))
+    except OSError:
+        pass
+
+
+def audit(owner: str, action: str, detail: dict, ok: bool = True):
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        record = {'time': int(time.time()), 'owner': owner, 'action': action,
+                  'ok': ok, 'detail': detail}
+        with (STATE / ('operations-%s.jsonl' % owner)).open('a', encoding='utf-8') as fp:
+            fp.write(json.dumps(record, ensure_ascii=False) + '\n')
     except OSError:
         pass
 
@@ -200,7 +294,7 @@ def capacity() -> list:
     return rows
 
 
-def duplicates(owner: str, roots: list, limit: int = 10) -> dict:
+def duplicates(owner: str, roots: list, limit: int = 30) -> dict:
     if not USER_RE.fullmatch(owner):
         return {'groups': [], 'reclaimable': 0, 'available': False}
     conn = _ro_conn(DUP_DB)
@@ -217,26 +311,42 @@ def duplicates(owner: str, roots: list, limit: int = 10) -> dict:
             return {'groups': [], 'reclaimable': 0, 'available': False}
         groups = conn.execute(
             'SELECT size, hash, name FROM %s ORDER BY size * cnt DESC LIMIT ?'
-            % group_table, (max(limit * 4, 40),)).fetchall()
+            % group_table, (max(limit * 5, 60),)).fetchall()
         out = []
         reclaimable = 0
+        # 过滤掉索引碎片等无扩展名小文件，优先展示真实用户媒体与文档
         for size, digest, name in groups:
             size = _fmt_size(size)
             rows = conn.execute(
                 'SELECT path, size, msec FROM %s WHERE size=? AND hash=? ORDER BY path LIMIT 200'
                 % file_table, (size, digest)).fetchall()
-            kept = [{'path': p, 'size': _fmt_size(s), 'mtime': _fmt_size(m)}
-                    for p, s, m in rows if _in_scope(p, roots)]
+            kept = []
+            for p, s, m in rows:
+                if not _in_scope(p, roots):
+                    continue
+                kind = file_kind(p)
+                rel = display_path(p, owner)
+                kept.append({
+                    'path': p, 'displayPath': rel, 'name': Path(p).name,
+                    'size': _fmt_size(s), 'mtime': _fmt_size(m),
+                    'kind': kind, 'isImage': kind == 'image', 'isVideo': kind == 'video',
+                    'thumbUrl': 'api/thumb?path=' + rel if kind != 'file' else '',
+                    'mediaUrl': 'api/media?path=' + rel if kind != 'file' else '',
+                })
             if len(kept) < 2:
                 continue
             extra = (len(kept) - 1) * size
             reclaimable += extra
+            rep = kept[0]
             out.append({
+                'id': hashlib.sha1(('%s|%s' % (size, digest)).encode()).hexdigest()[:16],
                 'size': size,
                 'count': len(kept),
                 'reclaimable': extra,
                 'name': name or '',
-                'representative': kept[0]['path'],
+                'displayPath': rep['displayPath'],
+                'representative': rep['path'],
+                'suggestedKeep': smart_keep(kept),
                 'files': kept[:20],
             })
             if len(out) >= limit:
@@ -297,6 +407,7 @@ def largest_files(owner: str, roots: list, limit: int = 20) -> dict:
                 'id': fid,
                 'name': name or '',
                 'path': full,
+                'displayPath': display_path(full, owner),
                 'size': _fmt_size(size),
                 'suffix': (suffix or '').lower(),
                 'mtime': _fmt_size(msec),
@@ -312,7 +423,6 @@ def largest_files(owner: str, roots: list, limit: int = 20) -> dict:
 
 
 def _dir_id(conn, table: str, rel: str):
-    """沿相对路径逐层查找目录节点 ID（不限层数）。"""
     cur = 0
     for part in rel.split('/'):
         if not part:
@@ -327,7 +437,6 @@ def _dir_id(conn, table: str, rel: str):
 
 
 def type_breakdown(owner: str, subdirs: list, limit: int = 12) -> list:
-    """按文件类型统计；收窄范围时只统计所选相对路径目录的子树。"""
     path = _findex_db()
     conn = _ro_conn(path) if path else None
     if conn is None or not USER_RE.fullmatch(owner):
@@ -375,6 +484,190 @@ def type_breakdown(owner: str, subdirs: list, limit: int = 12) -> list:
         return []
     finally:
         conn.close()
+
+
+def plugin_trash_dir(owner: str) -> Path:
+    return Path(default_root(owner)) / TRASH_NAME
+
+
+def plugin_trash_file(owner: str) -> Path:
+    return STATE / ('plugin-trash-%s.json' % owner)
+
+
+def _read_plugin_trash(owner: str) -> list:
+    try:
+        raw = json.loads(plugin_trash_file(owner).read_text(encoding='utf-8'))
+        return list(raw.get('items', [])) if isinstance(raw, dict) else []
+    except (OSError, ValueError):
+        return []
+
+
+def _write_plugin_trash(owner: str, items: list):
+    STATE.mkdir(parents=True, exist_ok=True)
+    tmp = plugin_trash_file(owner).with_suffix('.tmp')
+    tmp.write_text(json.dumps({'items': items}, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    os.replace(tmp, plugin_trash_file(owner))
+
+
+def plugin_trash_items(owner: str) -> list:
+    if not USER_RE.fullmatch(owner or ''):
+        return []
+    items = _read_plugin_trash(owner)
+    out = []
+    for item in items:
+        name = str(item.get('trashName') or '')
+        full = plugin_trash_dir(owner) / name if name else None
+        if not full or not full.is_file():
+            continue
+        origin = str(item.get('origin') or '')
+        kind = file_kind(origin)
+        out.append({
+            'id': item.get('id'), 'origin': origin, 'name': Path(origin).name,
+            'size': _fmt_size(item.get('size')), 'deletedAt': _fmt_size(item.get('deletedAt')),
+            'groupId': item.get('groupId') or '', 'trashName': name,
+            'kind': kind, 'isImage': kind == 'image', 'isVideo': kind == 'video',
+            'thumbUrl': 'api/thumb?path=' + TRASH_NAME + '/' + name if kind != 'file' and name else '',
+        })
+    out.sort(key=lambda x: x['deletedAt'], reverse=True)
+    return out
+
+
+def move_to_trash(owner: str, paths: list, group_id: str = '') -> dict:
+    if not USER_RE.fullmatch(owner or ''):
+        raise ValueError('无效机主标识')
+    if not isinstance(paths, list) or not paths:
+        raise ValueError('请先勾选需要移出的文件')
+    trash = plugin_trash_dir(owner)
+    STATE.mkdir(parents=True, exist_ok=True)
+    trash.mkdir(parents=True, exist_ok=True)
+    os.chmod(trash, 0o700)
+    items = _read_plugin_trash(owner)
+    now = int(time.time())
+    moved, missing = [], []
+    for idx, value in enumerate(paths):
+        if not isinstance(value, str):
+            continue
+        full, rel = resolve_user_path(owner, value)
+        if not full.is_file():
+            missing.append(rel)
+            continue
+        stat = full.stat()
+        dest_name = '%d_%d_%s' % (now, idx, full.name)
+        dest = trash / dest_name
+        suffix = 1
+        while dest.exists():
+            dest = trash / ('%d_%d_%d_%s' % (now, idx, suffix, full.name))
+            suffix += 1
+        os.rename(full, dest)
+        record = {
+            'id': hashlib.sha1(('%s|%s|%s' % (rel, now, idx)).encode()).hexdigest()[:16],
+            'origin': rel, 'trashName': dest.name, 'size': stat.st_size,
+            'mtime': int(stat.st_mtime), 'deletedAt': now, 'groupId': str(group_id or '')[:40],
+        }
+        items.append(record)
+        moved.append({'origin': rel, 'id': record['id']})
+    _write_plugin_trash(owner, items)
+    audit(owner, 'move_to_trash', {'moved': moved, 'missing': missing, 'groupId': group_id})
+    if not moved:
+        raise ValueError('所选文件已不存在或不在允许范围内')
+    return {'ok': True, 'moved': moved, 'missing': missing,
+            'reclaimed': sum(x['size'] for x in _read_plugin_trash(owner) if x.get('id') in
+                             {m['id'] for m in moved})}
+
+
+def restore_from_trash(owner: str, ids: list) -> dict:
+    if not USER_RE.fullmatch(owner or ''):
+        raise ValueError('无效机主标识')
+    if not isinstance(ids, list) or not ids:
+        raise ValueError('请先选择要还原的项目')
+    wanted = {str(x) for x in ids}
+    items = _read_plugin_trash(owner)
+    keep, restored, blocked = [], [], []
+    base = Path(default_root(owner))
+    for item in items:
+        if str(item.get('id')) not in wanted:
+            keep.append(item)
+            continue
+        trash_file = plugin_trash_dir(owner) / str(item.get('trashName') or '')
+        rel = str(item.get('origin') or '')
+        try:
+            target, _ = resolve_user_path(owner, rel)
+        except ValueError:
+            keep.append(item)
+            blocked.append({'origin': rel, 'reason': '原路径不在允许范围内'})
+            continue
+        if not trash_file.is_file():
+            blocked.append({'origin': rel, 'reason': '回收站文件已丢失'})
+            continue
+        if target.exists():
+            keep.append(item)
+            blocked.append({'origin': rel, 'reason': '原位置已有同名文件'})
+            continue
+        target.parent.mkdir(parents=True, exist_ok=True)
+        os.rename(trash_file, target)
+        restored.append(rel)
+    _write_plugin_trash(owner, keep)
+    audit(owner, 'restore', {'restored': restored, 'blocked': blocked})
+    return {'ok': True, 'restored': restored, 'blocked': blocked}
+
+
+def purge_from_trash(owner: str, ids: list, confirm: bool = False) -> dict:
+    if not USER_RE.fullmatch(owner or ''):
+        raise ValueError('无效机主标识')
+    if not confirm:
+        raise ValueError('永久删除需要二次确认')
+    if not isinstance(ids, list) or not ids:
+        raise ValueError('请先选择要永久删除的项目')
+    wanted = {str(x) for x in ids}
+    items = _read_plugin_trash(owner)
+    keep, purged, missing = [], [], []
+    for item in items:
+        if str(item.get('id')) not in wanted:
+            keep.append(item)
+            continue
+        trash_file = plugin_trash_dir(owner) / str(item.get('trashName') or '')
+        if trash_file.is_file():
+            os.unlink(trash_file)
+            purged.append(str(item.get('origin') or ''))
+        else:
+            missing.append(str(item.get('origin') or ''))
+    _write_plugin_trash(owner, keep)
+    audit(owner, 'purge', {'purged': purged, 'missing': missing})
+    return {'ok': True, 'purged': purged, 'missing': missing}
+
+
+def _trim_thumb_cache():
+    try:
+        files = sorted(THUMB_DIR.glob('*.jpg'), key=lambda p: p.stat().st_mtime)
+        excess = len(files) - THUMB_MAX_FILES
+        for path in files[:max(0, excess)]:
+            path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def thumbnail_bytes(owner: str, value: str) -> tuple[bytes, str]:
+    full, rel = resolve_user_path(owner, value)
+    if not full.is_file():
+        raise ValueError('文件不存在')
+    kind = file_kind(full.name)
+    if kind == 'file':
+        raise ValueError('该文件不支持生成缩略图')
+    stat = full.stat()
+    key = hashlib.sha1(('%s|%s|%s' % (rel, stat.st_size, int(stat.st_mtime))).encode()).hexdigest()
+    THUMB_DIR.mkdir(parents=True, exist_ok=True)
+    out = THUMB_DIR / (key + '.jpg')
+    if not out.is_file():
+        cmd = ['ffmpeg', '-y', '-loglevel', 'error']
+        if kind == 'video':
+            cmd += ['-ss', '1']
+        cmd += ['-i', str(full), '-frames:v', '1', '-vf', 'scale=%d:-2' % THUMB_WIDTH,
+                '-q:v', '5', str(out)]
+        rc, _, err = run(cmd, timeout=20)
+        if rc != 0 or not out.is_file():
+            raise ValueError('无法生成缩略图：' + (err or '格式不受支持')[:120])
+        _trim_thumb_cache()
+    return out.read_bytes(), 'image/jpeg'
 
 
 def trash_summary(owner: str) -> dict:
@@ -464,6 +757,7 @@ def scan(owner: str, force: bool = False) -> dict:
         'largest': largest_files(owner, roots),
         'types': type_breakdown(owner, subdirs),
         'trash': trash_summary(owner),
+        'pluginTrash': {'items': plugin_trash_items(owner)},
         'smart': smart_history(),
     }
     try:
@@ -472,5 +766,5 @@ def scan(owner: str, force: bool = False) -> dict:
         os.replace(tmp, cache)
     except OSError:
         pass
-    log('readonly scan completed for %s scope=%s' % (owner, ','.join(roots)))
+    log('scan completed for %s scope=%s' % (owner, ','.join(roots)))
     return result

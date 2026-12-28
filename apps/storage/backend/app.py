@@ -1,14 +1,14 @@
 """WSGI application for the xmhub-storage extension (GPL-3.0-or-later).
 
-The Hub's sdk_http.py runs this module as root behind an authenticated local
-Unix socket and supplies the NAS owner in environ["REMOTE_USER"].
-This release is read-only: no deletion, move or official database writes.
+The Hub's sdk_http.py runs this module behind an authenticated local Unix
+socket and supplies the NAS owner in environ["REMOTE_USER"].
 """
 from __future__ import annotations
 
 import json
-import os
+import re
 import threading
+import urllib.parse
 
 import engine
 
@@ -24,13 +24,8 @@ def _start(owner):
             return
         engine.set_owner(owner)
         engine.STATE.mkdir(parents=True, exist_ok=True)
-        engine.log('storage readonly plugin started')
+        engine.log('storage plugin started for %s' % owner)
         _started = True
-
-
-def defer_update():
-    """Read-only plugin has no stateful daemon, update is always safe."""
-    return False, ''
 
 
 def _respond(start, status, payload):
@@ -38,6 +33,14 @@ def _respond(start, status, payload):
     start(status, [('Content-Type', 'application/json; charset=utf-8'),
                    ('Content-Length', str(len(body))),
                    ('Cache-Control', 'no-store'),
+                   ('X-Content-Type-Options', 'nosniff')])
+    return [body]
+
+
+def _bytes(start, status, content_type, body):
+    start(status, [('Content-Type', content_type),
+                   ('Content-Length', str(len(body))),
+                   ('Cache-Control', 'private, max-age=3600'),
                    ('X-Content-Type-Options', 'nosniff')])
     return [body]
 
@@ -58,15 +61,68 @@ def _read_json(environ):
     return data
 
 
+def _serve_thumb(environ, start_response, owner):
+    qs = urllib.parse.parse_qs(environ.get('QUERY_STRING', ''))
+    path = (qs.get('path') or [''])[0]
+    body, mime = engine.thumbnail_bytes(owner, path)
+    return _bytes(start_response, '200 OK', mime, body)
+
+
+def _serve_media(environ, start_response, owner):
+    qs = urllib.parse.parse_qs(environ.get('QUERY_STRING', ''))
+    path = (qs.get('path') or [''])[0]
+    full, _ = engine.resolve_user_path(owner, path)
+    if not full.is_file():
+        return _respond(start_response, '404 Not Found', {'ok': False, 'error': '文件不存在'})
+    size = full.stat().st_size
+    spec = (qs.get('range') or [''])[0] or environ.get('HTTP_RANGE', '')
+    start, end = 0, size - 1
+    status = '200 OK'
+    if spec.startswith('bytes='):
+        m = re.fullmatch(r'bytes=(\d*)-(\d*)', spec[6:].strip())
+        if m:
+            s, e = m.group(1), m.group(2)
+            if s:
+                start = int(s)
+            if e:
+                end = min(int(e), size - 1)
+            if 0 <= start <= end < size:
+                status = '206 Partial Content'
+    headers = [('Content-Type', engine.mime_of(full.name)),
+               ('Accept-Ranges', 'bytes'),
+               ('Cache-Control', 'private, max-age=3600'),
+               ('X-Content-Type-Options', 'nosniff')]
+    if status == '206':
+        headers += [('Content-Range', 'bytes %d-%d/%d' % (start, end, size)),
+                    ('Content-Length', str(end - start + 1))]
+    else:
+        headers += [('Content-Length', str(size))]
+    start_response(status, headers)
+
+    def chunks():
+        with full.open('rb') as handle:
+            handle.seek(start)
+            left = end - start + 1
+            while left > 0:
+                piece = handle.read(min(1024 * 1024, left))
+                if not piece:
+                    break
+                left -= len(piece)
+                yield piece
+    return chunks()
+
+
 def _dispatch(action, owner, data):
     if action == 'status':
         return {'ok': True, 'version': engine.VERSION,
-                'readonly': True,
+                'readonly': False,
                 'capabilities': {
                     'dupcheck': engine.DUP_DB.is_file(),
                     'findex': engine._findex_db() is not None,
                     'smart': engine.SMART_DB.is_file(),
                     'trash': engine.TRASH_DIR.is_dir(),
+                    'thumb': True,
+                    'recycle': True,
                 }}
     if action == 'get_scope':
         return {'ok': True, 'roots': engine.read_scope(owner),
@@ -78,19 +134,39 @@ def _dispatch(action, owner, data):
         return engine.scan(owner, bool(data.get('force')))
     if action == 'duplicates':
         return {'ok': True, **engine.duplicates(owner, engine.read_scope(owner),
-                                                int(data.get('limit') or 10))}
+                                                int(data.get('limit') or 30))}
     if action == 'largest':
         return {'ok': True, **engine.largest_files(owner, engine.read_scope(owner),
                                                    int(data.get('limit') or 20))}
     if action == 'trash':
-        return {'ok': True, **engine.trash_summary(owner)}
+        return {'ok': True, 'system': engine.trash_summary(owner),
+                'plugin': {'items': engine.plugin_trash_items(owner)}}
     if action == 'smart':
         return {'ok': True, **engine.smart_history()}
+    if action == 'move_to_trash':
+        return engine.move_to_trash(owner, data.get('paths') or [],
+                                    str(data.get('groupId') or ''))
+    if action == 'restore':
+        return engine.restore_from_trash(owner, data.get('ids') or [])
+    if action == 'purge':
+        return engine.purge_from_trash(owner, data.get('ids') or [],
+                                       bool(data.get('confirm')))
+    if action == 'operations':
+        path = engine.STATE / ('operations-%s.jsonl' % owner)
+        rows = []
+        if path.is_file():
+            try:
+                lines = path.read_text(encoding='utf-8').splitlines()[-50:]
+                rows = [json.loads(line) for line in lines if line.strip()]
+                rows.reverse()
+            except (OSError, ValueError):
+                rows = []
+        return {'ok': True, 'items': rows}
     raise KeyError('未知操作')
 
 
 def application(environ, start_response):
-    owner = environ.get('REMOTE_USER') or os.environ.get('NAS_USER_ID') or ''
+    owner = environ.get('REMOTE_USER') or ''
     if not engine.USER_RE.fullmatch(owner):
         return _respond(start_response, '403 Forbidden', {'ok': False, 'error': '无法确认机主身份'})
     try:
@@ -104,9 +180,18 @@ def application(environ, start_response):
         return _respond(start_response, '404 Not Found', {'ok': False, 'error': 'Not found'})
     action = path[5:].strip('/')
     method = environ.get('REQUEST_METHOD', 'GET')
-    readonly = {'status', 'get_scope', 'scan', 'duplicates', 'largest', 'trash', 'smart'}
     if method == 'GET':
-        if action not in readonly:
+        if action == 'thumb':
+            try:
+                return _serve_thumb(environ, start_response, owner)
+            except (ValueError, OSError) as exc:
+                return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
+        if action == 'media':
+            try:
+                return _serve_media(environ, start_response, owner)
+            except (ValueError, OSError) as exc:
+                return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
+        if action not in {'status', 'get_scope', 'scan', 'duplicates', 'largest', 'trash', 'smart', 'operations'}:
             return _respond(start_response, '405 Method Not Allowed', {'ok': False, 'error': 'Use POST'})
         data = {}
     elif method == 'POST':
