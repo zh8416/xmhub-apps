@@ -64,7 +64,8 @@ function initShell() {
   shell.setAttribute('data-host-channel', mode);
   const port = byId('eventsScrollport');
   if (mode !== 'desktop_micro_app' && port) {
-    const anchor = byId('toastHost') || null;
+    const anchor = byId('toastHost');
+    if (anchor && anchor.parentNode) shell.appendChild(anchor);
     while (port.firstChild) shell.insertBefore(port.firstChild, anchor);
     port.remove();
   }
@@ -277,7 +278,9 @@ function bindEvents() {
   byId('btnSaveRules').addEventListener('click', () => saveRules());
   byId('btnTestWebhook').addEventListener('click', () => testWebhook());
 }
-initShell();
-bindEvents();
+try { initShell(); }
+catch (exc) { showError('界面初始化异常：' + (exc.message || exc)); }
+try { bindEvents(); }
+catch (exc) { showError('事件绑定异常：' + (exc.message || exc)); }
 refreshAll(false);
 })();
