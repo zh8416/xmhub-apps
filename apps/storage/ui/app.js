@@ -429,6 +429,18 @@ function selectedTrashIds() {
 }
 function bindEvents() {
   doc.addEventListener('click', async ev => {
+    const closer = ev.target.closest('[data-modal-close]');
+    if (closer) {
+      const modal = byId(closer.getAttribute('data-modal-close'));
+      if (modal) modal.hidden = true;
+      if (closer.getAttribute('data-modal-close') === 'confirmModal') confirmCallback = null;
+      return;
+    }
+    if (ev.target.classList && ev.target.classList.contains('hg-modal-overlay')) {
+      ev.target.hidden = true;
+      if (ev.target.id === 'confirmModal') confirmCallback = null;
+      return;
+    }
     const tab = ev.target.closest('[data-page]');
     if (tab) { switchPage(tab.getAttribute('data-page')); return; }
     const pathBtn = ev.target.closest('[data-open-path]');

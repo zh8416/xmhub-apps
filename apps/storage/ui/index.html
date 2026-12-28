@@ -17,13 +17,13 @@
     .st-row{display:flex;align-items:center;gap:10px;min-width:0;width:100%;overflow:hidden}
     .st-row>span:first-child{flex:0 1 42%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     .st-row>span:last-child{flex:1 1 58%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:right}
-    .st-path-btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:13px;border:0.5px solid var(--border);border-radius:var(--border-radius-md);background:var(--secondary);color:var(--foreground);padding:5px 10px;cursor:pointer}
+    .st-path-btn{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:13px;border:0.5px solid var(--border-hairline);border-radius:10px;background:var(--surface-recessed);color:var(--text-primary);padding:5px 10px;cursor:pointer}
     .st-large-row{display:flex;align-items:center;gap:8px;min-width:0;width:100%;padding:6px 0;border-bottom:0.5px solid var(--border-hairline)}
     .st-large-row:last-child{border-bottom:0}
-    .st-large-idx{flex:0 0 26px;color:var(--muted-foreground);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
-    .st-large-name{flex:0 1 min(52%,340px);min-width:0;max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:13px;border:0.5px solid var(--border);border-radius:var(--border-radius-md);background:var(--secondary);color:var(--foreground);padding:5px 9px;cursor:pointer}
-    .st-large-dir{flex:1 1 auto;min-width:0;max-width:34%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground);font-size:11px;cursor:pointer}
-    .st-large-meta{flex:0 0 auto;white-space:nowrap;color:var(--muted-foreground);font-size:12px;font-variant-numeric:tabular-nums}
+    .st-large-idx{flex:0 0 26px;color:var(--text-muted);font-size:12px;font-variant-numeric:tabular-nums;text-align:right}
+    .st-large-name{flex:0 1 min(52%,340px);min-width:0;max-width:100%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;font-size:13px;border:0.5px solid var(--border-hairline);border-radius:10px;background:var(--surface-recessed);color:var(--text-primary);padding:5px 9px;cursor:pointer}
+    .st-large-dir{flex:1 1 auto;min-width:0;max-width:34%;display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-size:11px;cursor:pointer}
+    .st-large-meta{flex:0 0 auto;white-space:nowrap;color:var(--text-muted);font-size:12px;font-variant-numeric:tabular-nums}
     @media (max-width: 640px){
       .st-large-row{display:grid;grid-template-columns:24px minmax(0,1fr) auto;grid-template-rows:auto auto;column-gap:8px;row-gap:3px;align-items:center}
       .st-large-idx{grid-column:1;grid-row:1 / span 2;align-self:start;padding-top:5px}
@@ -36,23 +36,25 @@
     [data-host-channel="mobile_app_webview"] .st-large-name{grid-column:2;grid-row:1;flex:none;width:100%;max-width:100%}
     [data-host-channel="mobile_app_webview"] .st-large-dir{grid-column:2 / span 2;grid-row:2;flex:none;max-width:100%;font-size:11px}
     [data-host-channel="mobile_app_webview"] .st-large-meta{grid-column:3;grid-row:1;justify-self:end;font-size:11px}
-    .st-group{background:var(--card);color:var(--card-foreground);border:0.5px solid var(--border);border-radius:var(--border-radius-lg);padding:14px;margin-bottom:12px;min-width:0;overflow:hidden}
+    .st-group{background:var(--surface-glass-3);color:var(--text-primary);border:0.5px solid var(--border-hairline);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0;overflow:hidden}
     .st-group-head{display:flex;align-items:center;gap:8px;min-width:0;margin-bottom:12px;flex-wrap:wrap}
     .st-group-head .st-spacer{flex:1 1 auto;min-width:8px}
     .st-cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px;min-width:0}
-    .st-card{border:0.5px solid var(--border);border-radius:var(--border-radius-md);padding:8px;min-width:0;overflow:hidden}
-    .st-card.is-keep{border-color:var(--status-info)}
-    .st-thumb{width:100%;height:92px;border-radius:6px;background:var(--muted);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;border:0;padding:0}
+    .st-card{border:0.5px solid var(--border-hairline);border-radius:10px;padding:8px;min-width:0;overflow:hidden}
+    .st-card.is-keep{border-color:var(--accent-primary)}
+    .st-thumb{width:100%;height:92px;border-radius:6px;background:var(--surface-recessed);display:flex;align-items:center;justify-content:center;overflow:hidden;cursor:pointer;border:0;padding:0}
     .st-thumb img{width:100%;height:100%;object-fit:cover;display:block}
-    .st-thumb-label{font-size:12px;color:var(--muted-foreground)}
+    .st-thumb-label{font-size:12px;color:var(--text-muted)}
     .st-card-meta{display:flex;align-items:center;gap:6px;margin-top:8px;min-width:0;font-size:12px}
     .st-card-meta label{display:flex;align-items:center;gap:4px;flex:0 0 auto;cursor:pointer}
-    .st-card-path{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted-foreground);font-size:11px}
+    .st-card-path{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-size:11px}
     .st-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap}
-    .st-modal{position:absolute;inset:0;z-index:40;background:var(--background);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
-    .st-modal-card{background:var(--card);color:var(--card-foreground);border:0.5px solid var(--border);border-radius:var(--border-radius-lg);padding:16px;width:min(100%,560px);max-height:90%;overflow:auto}
-    .st-fullpath{word-break:break-all;white-space:normal;background:var(--muted);border-radius:var(--border-radius-md);padding:10px;font-size:12px;margin:8px 0}
-    .st-player{width:100%;max-height:58vh;background:var(--muted);border-radius:var(--border-radius-md);object-fit:contain}
+    .st-modal-card{width:min(100%,560px);padding:16px;overflow:auto;background:var(--surface-glass-3);color:var(--text-primary)}
+    .st-modal-preview{width:min(100%,760px);max-width:min(100%,760px)}
+    .st-modal-card .hg-modal-header{padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid var(--border-hairline)}
+    .st-modal-card .hg-modal-title{margin:0;font-size:15px;font-weight:700;color:var(--text-primary)}
+    .st-fullpath{word-break:break-all;white-space:normal;background:var(--surface-recessed);border-radius:10px;padding:10px;font-size:12px;margin:8px 0}
+    .st-player{width:100%;max-height:58vh;background:var(--surface-recessed);border-radius:10px;object-fit:contain}
     .st-scroller{max-height:62vh;overflow:auto;min-width:0}
   </style>
 </head>
@@ -116,7 +118,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">按文件类型占用</h2></div>
               <div id="ovTypes" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.2.3 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-dup" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -130,7 +132,7 @@
               </div>
               <div id="dupRows" class="st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.2.3 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-large" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -138,7 +140,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">大文件排行</h2></div>
               <div id="largeRows" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.2.3 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-trash" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -162,7 +164,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">操作记录</h2></div>
               <div id="opList" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.2.3 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-smart" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -170,13 +172,13 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">硬盘健康</h2></div>
               <div id="smartRows" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="smartVersion">插件版本 0.2.3 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="smartVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.2.3 · 用户数据治理版</p></div>
+                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.2.4 · 用户数据治理版</p></div>
               </div>
               <div class="hg-modal-body" style="padding:0">
                 <p><strong>范围</strong>：所有统计、预览与文件操作严格限定在机主数据目录 <code>/home/机主ID/pool0/data/</code> 及其子目录，系统目录一律排除。</p>
@@ -185,71 +187,100 @@
                 <p><strong>缩略图与预览</strong>：图片和视频缩略图按需由 ffmpeg 生成并缓存；点击缩略图可在弹窗中预览图片或视频。</p>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.2.3 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
           </section>
         </main>
+      </div>
 
-        <div id="scopeModal" class="st-modal" hidden>
-          <div class="st-modal-card">
-            <h3 class="hg-dm-panel-title" style="font-size:15px">调整扫描范围</h3>
-            <p class="hg-field-hint">以用户数据目录为根填写相对路径，每行一个，不限层数；留空表示扫描全部用户数据。</p>
-            <textarea id="scopeInput" class="hg-input" rows="5" style="margin-top:10px" placeholder="例如 ISCSI 或 ISCSI/备份/2026"></textarea>
-            <div id="scopeOptions" class="hg-plugin-info-list st-scroller" style="margin-top:10px;max-height:180px"></div>
-            <div class="st-actions">
-              <button id="scopeCancel" class="hg-btn hg-btn-glass hg-btn-sm" type="button">取消</button>
-              <button id="scopeSave" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存范围</button>
+      <div id="scopeModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog st-modal-card" role="dialog" aria-modal="true" aria-labelledby="scopeTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="scopeTitle" class="hg-modal-title">调整扫描范围</h2>
+              <p class="hg-modal-subtitle">以用户数据目录为根填写相对路径，每行一个，不限层数；留空表示扫描全部用户数据。</p>
             </div>
+            <button id="scopeCancel" class="hg-modal-close-btn" type="button" aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <textarea id="scopeInput" class="hg-input" rows="5" placeholder="例如 ISCSI 或 ISCSI/备份/2026"></textarea>
+            <div id="scopeOptions" class="hg-plugin-info-list st-scroller" style="margin-top:10px;max-height:180px"></div>
+          </div>
+          <div class="hg-modal-footer">
+            <button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-modal-close="scopeModal">取消</button>
+            <button id="scopeSave" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存范围</button>
           </div>
         </div>
+      </div>
 
-        <div id="pathModal" class="st-modal" hidden>
-          <div class="st-modal-card">
-            <h3 class="hg-dm-panel-title" style="font-size:15px">完整路径</h3>
-            <div class="hg-field-label" style="margin-top:10px">相对用户数据目录</div>
+      <div id="pathModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog st-modal-card" role="dialog" aria-modal="true" aria-labelledby="pathTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="pathTitle" class="hg-modal-title">完整路径</h2>
+              <p class="hg-modal-subtitle">相对用户数据目录与设备绝对路径</p>
+            </div>
+            <button id="btnPathClose" class="hg-modal-close-btn" type="button" aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <div class="hg-field-label">相对用户数据目录</div>
             <div id="pathRel" class="st-fullpath"></div>
             <div class="hg-field-label">设备绝对路径</div>
             <div id="pathAbs" class="st-fullpath"></div>
-            <div class="st-actions">
-              <button id="btnCopyPath" class="hg-btn hg-btn-glass hg-btn-sm" type="button">复制绝对路径</button>
-              <button id="btnPathClose" class="hg-btn hg-btn-primary hg-btn-sm" type="button">关闭</button>
-            </div>
+          </div>
+          <div class="hg-modal-footer">
+            <button id="btnCopyPath" class="hg-btn hg-btn-glass hg-btn-sm" type="button">复制绝对路径</button>
+            <button class="hg-btn hg-btn-primary hg-btn-sm" type="button" data-modal-close="pathModal">关闭</button>
           </div>
         </div>
+      </div>
 
-        <div id="previewModal" class="st-modal" hidden>
-          <div class="st-modal-card" style="width:min(100%,760px)">
-            <div style="display:flex;align-items:center;gap:8px;min-width:0">
-              <h3 id="previewTitle" class="hg-dm-panel-title" style="font-size:15px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">预览</h3>
-              <span style="flex:1"></span>
-              <button id="btnPreviewPrev" class="hg-btn hg-btn-glass hg-btn-sm" type="button">上一个</button>
-              <button id="btnPreviewNext" class="hg-btn hg-btn-glass hg-btn-sm" type="button">下一个</button>
-              <button id="btnPreviewClose" class="hg-btn hg-btn-primary hg-btn-sm" type="button">关闭</button>
+      <div id="previewModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog st-modal-card st-modal-preview" role="dialog" aria-modal="true" aria-labelledby="previewTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="previewTitle" class="hg-modal-title">预览</h2>
+              <p class="hg-modal-subtitle">图片灯箱与视频迷你播放器</p>
             </div>
-            <div id="previewBody" style="margin-top:12px"></div>
+            <button id="btnPreviewClose" class="hg-modal-close-btn" type="button" aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <div id="previewBody"></div>
             <p id="previewHint" class="hg-field-hint" style="margin-top:8px"></p>
           </div>
+          <div class="hg-modal-footer">
+            <button id="btnPreviewPrev" class="hg-btn hg-btn-glass hg-btn-sm" type="button">上一个</button>
+            <button id="btnPreviewNext" class="hg-btn hg-btn-glass hg-btn-sm" type="button">下一个</button>
+          </div>
         </div>
+      </div>
 
-        <div id="confirmModal" class="st-modal" hidden>
-          <div class="st-modal-card">
-            <h3 id="confirmTitle" class="hg-dm-panel-title" style="font-size:15px">确认操作</h3>
-            <p id="confirmText" class="hg-field-hint" style="margin-top:8px"></p>
+      <div id="confirmModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog st-modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="confirmTitle" class="hg-modal-title">确认操作</h2>
+            </div>
+            <button class="hg-modal-close-btn" type="button" data-modal-close="confirmModal" aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <p id="confirmText" class="hg-field-hint"></p>
             <label style="display:flex;align-items:center;gap:8px;margin-top:12px;font-size:13px">
               <input id="confirmCheck" type="checkbox" /> 我已了解此操作不可撤销
             </label>
-            <div class="st-actions">
-              <button id="btnConfirmCancel" class="hg-btn hg-btn-glass hg-btn-sm" type="button">取消</button>
-              <button id="btnConfirmOk" class="hg-btn hg-btn-primary hg-btn-sm" type="button">确认执行</button>
-            </div>
+          </div>
+          <div class="hg-modal-footer">
+            <button id="btnConfirmCancel" class="hg-btn hg-btn-glass hg-btn-sm" type="button">取消</button>
+            <button id="btnConfirmOk" class="hg-btn hg-btn-primary hg-btn-sm" type="button">确认执行</button>
           </div>
         </div>
+      </div>
 
-        <div id="toastHost" class="hg-toast-host" hidden>
-          <div id="toast" class="hg-toast-banner hg-modal-info-box" role="status"><span class="hg-toast-text"></span></div>
-        </div>
+      <div id="toastHost" class="hg-toast-host" hidden>
+        <div id="toast" class="hg-toast-banner hg-modal-info-box" role="status"><span class="hg-toast-text"></span></div>
       </div>
     </div>
+    </div>
   </div>
-  <script src="app.js?v=0.2.3" defer></script>
+  <script src="app.js?v=0.2.4" defer></script>
 </body>
 </html>
