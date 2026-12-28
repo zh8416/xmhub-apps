@@ -292,12 +292,19 @@ function renderDup() {
 function renderLarge() {
   const d = scanData;
   if (!d) return;
-  byId('largeRows').innerHTML = ((d.largest || {}).files || []).map((f, i) =>
-    '<div class="st-row"><span>' + (i + 1) + '. <button type="button" class="st-path-btn" data-open-path="' +
-    esc(f.displayPath || '') + '" title="' + esc(f.displayPath || '') + '">' +
-    esc(shorten(f.displayPath || f.name, 46)) + '</button></span><span>' +
-    '<span class="hg-tabular-nums">' + esc(fmtSize(f.size)) + '</span> · ' + esc(fmtTime(f.mtime)) + '</span></div>'
-  ).join('') || '<p class="hg-field-hint">暂无索引数据</p>';
+  byId('largeRows').innerHTML = ((d.largest || {}).files || []).map((f, i) => {
+    const disp = f.displayPath || '';
+    const dir = f.displayDir || (disp.indexOf('/') >= 0 ? disp.slice(0, disp.lastIndexOf('/')) : '/');
+    const name = f.name || disp.split('/').pop() || disp;
+    return '<div class="st-large-row">' +
+      '<span class="st-large-idx">' + (i + 1) + '.</span>' +
+      '<button type="button" class="st-large-name" data-open-path="' + esc(disp) + '" title="' + esc(name) + '">' +
+        esc(name) + '</button>' +
+      '<span class="st-large-dir" data-open-path="' + esc(disp) + '" title="' + esc(dir) + '">' +
+        esc(dir || '/') + '</span>' +
+      '<span class="st-large-meta">' + esc(fmtSize(f.size)) + ' · ' + esc(fmtTime(f.mtime)) + '</span>' +
+    '</div>';
+  }).join('') || '<p class="hg-field-hint">暂无索引数据</p>';
 }
 function renderTrash() {
   const items = (trashData && trashData.plugin && trashData.plugin.items) || [];

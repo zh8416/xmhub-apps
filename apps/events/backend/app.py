@@ -72,10 +72,16 @@ def _dispatch(action, data):
                                      level=str(data.get('level') or ''),
                                      source=str(data.get('source') or ''),
                                      query=str(data.get('q') or ''),
+                                     category_name=str(data.get('category') or ''),
                                      limit=int(data.get('limit') or 100))
-        return {'ok': True, 'events': items, 'total': len(items)}
+        return {'ok': True, 'events': items, 'total': len(items),
+                'categories': engine.categories(snapshot.get('events', []))}
+    if action == 'channels':
+        return {'ok': True, 'channels': engine.public_config()['channels']}
+    if action == 'test_channel':
+        return engine.test_channel(str(data.get('id') or ''))
     if action == 'test_webhook':
-        return engine.test_webhook()
+        return engine.test_channel(str(data.get('id') or ''))
     raise KeyError('未知操作')
 
 
@@ -94,7 +100,7 @@ def application(environ, start_response):
         return _respond(start_response, '404 Not Found', {'ok': False, 'error': 'Not found'})
     action = path[5:].strip('/')
     method = environ.get('REQUEST_METHOD', 'GET')
-    readonly = {'status', 'config', 'scan', 'events'}
+    readonly = {'status', 'config', 'scan', 'events', 'channels'}
     if method == 'GET':
         if action not in readonly:
             return _respond(start_response, '405 Method Not Allowed', {'ok': False, 'error': 'Use POST'})

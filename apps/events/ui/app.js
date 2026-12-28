@@ -1,4 +1,4 @@
-/* 事件通知中心 —— 只读聚合界面（GPL-3.0-or-later）
+/* 事件通知中心 —— 中文归类与通知渠道界面（GPL-3.0-or-later）
  * 外观与交互沿用上游 HyperGlass 设计系统。
  */
 (function () {
@@ -7,7 +7,7 @@
 const doc = document;
 const byId = id => doc.getElementById(id);
 const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
-let toastTimer = null, busy = false, scanData = null;
+let toastTimer = null, busy = false, scanData = null, channels = [], editingChannelId = '';
 const timer = (fn, ms) => window.setTimeout(fn, ms);
 const clearTimer = id => { if (id) window.clearTimeout(id); };
 
@@ -90,12 +90,18 @@ function fmtTime(sec) {
   return isNaN(d.getTime()) ? '—' : d.toLocaleString('zh-CN', { hour12: false });
 }
 function levelTone(level) {
-  if (level === 'ERROR' || level === 'CRIT' || level === 'CRITICAL' || level === 'FATAL' || level === 'ALERT') return 'danger';
+  if (level === 'ERROR' || level === 'ERR' || level === 'CRIT' || level === 'CRITICAL' || level === 'FATAL' || level === 'ALERT') return 'danger';
   if (level === 'WARNING' || level === 'WARN') return 'warn';
   return 'neutral';
 }
+function levelName(e) {
+  return e.levelLabel || e.level || '信息';
+}
 function sourceLabel(source) {
   return {'system-log': '系统日志', smart: '硬盘健康', msgcenter: '消息中心', task: '任务记录'}[source] || source;
+}
+function channelTypeName(type) {
+  return type === 'pushplus' ? 'PushPlus 推送加' : '通用 Webhook';
 }
 function notify(message, error) {
   clearTimer(toastTimer);
@@ -134,12 +140,32 @@ function switchPage(page) {
     btn.classList.toggle('is-active', active);
     if (active) btn.setAttribute('aria-current', 'page'); else btn.removeAttribute('aria-current');
   });
-  doc.querySelectorAll('.page').forEach(sec => sec.classList.toggle('is-active', sec.id === 'page-' + page));
+  doc.querySelectorAll('.page').forEach(sec => {
+    const active = sec.id === 'page-' + page;
+    sec.classList.toggle('is-active', active);
+    sec.hidden = !active;
+  });
+  if (page === 'channels') renderChannels();
 }
 function showError(text) {
   const box = byId('error');
   box.textContent = text || '';
   box.hidden = !text;
+}
+function alertRow(e, idx) {
+  const cat = e.category || '其他系统事件';
+  const summary = e.summary || cat;
+  const meta = (e.count > 1 ? '合并 ' + e.count + ' 次 · ' : '') + fmtTime(e.time);
+  const pos = idx == null ? (scanData ? scanData.events.indexOf(e) : -1) : idx;
+  return '<div class="ev-alert-row" data-idx="' + esc(pos) + '">' +
+    '<div class="ev-alert-main">' +
+      '<div class="ev-alert-title">' + pill(levelName(e), levelTone(e.level)) +
+        '<span class="ev-alert-cat">' + esc(cat) + '</span>' +
+        (e.muted ? ' ' + pill('已静默', 'neutral') : '') + '</div>' +
+      '<div class="ev-alert-summary" title="' + esc(summary) + '">' + esc(summary) + '</div>' +
+    '</div>' +
+    '<div class="ev-alert-meta">' + esc(meta) + '</div>' +
+  '</div>';
 }
 function renderOverview(data) {
   const s = data.summary || {};
@@ -158,10 +184,13 @@ function renderOverview(data) {
     infoRow('数据源', Object.keys(s.sources || {}).map(k => esc(sourceLabel(k)) + '：' +
       (s.sources[k] ? '正常' : '不可用')).join(' · ')),
   ].join('');
+  const cats = Object.keys(s.byCategory || {}).sort((a, b) => s.byCategory[b] - s.byCategory[a]);
+  byId('ovCategories').innerHTML = cats.length ? cats.map(cat =>
+    '<div class="hg-plugin-info-row ev-pick-category" data-category="' + esc(cat) + '" style="cursor:pointer">' +
+    '<span>' + esc(cat) + '</span><span><strong>' + esc(s.byCategory[cat]) + '</strong> 条 →</span></div>').join('')
+    : '<p class="hg-field-hint">当前没有活跃告警分类。</p>';
   const alerts = (data.events || []).filter(e => e.active).slice(0, 8);
-  byId('ovAlerts').innerHTML = alerts.length ? alerts.map(e =>
-    '<div class="hg-plugin-info-row"><span>' + pill(e.level, levelTone(e.level)) + ' ' + esc(e.tag) + '</span>' +
-    '<span>' + esc((e.message || '').slice(0, 110)) + ' · ' + esc(fmtTime(e.time)) + '</span></div>').join('')
+  byId('ovAlerts').innerHTML = alerts.length ? alerts.map(alertRow).join('')
     : '<p class="hg-field-hint">当前筛选条件下没有活跃告警，系统状态平稳。</p>';
 }
 function renderEvents(items) {
@@ -169,12 +198,10 @@ function renderEvents(items) {
     byId('eventList').innerHTML = '<p class="hg-field-hint">没有符合条件的事件。</p>';
     return;
   }
-  byId('eventList').innerHTML = items.map(e =>
-    '<div class="hg-plugin-info-row"><span>' + pill(e.level, levelTone(e.level)) + ' ' +
-    esc(sourceLabel(e.source)) + ' / ' + esc(e.tag) +
-    (e.muted ? ' ' + pill('已静默', 'neutral') : '') + '</span>' +
-    '<span>' + esc((e.message || '').slice(0, 160)) + (e.count > 1 ? '（合并 ' + esc(e.count) + ' 次）' : '') +
-    ' · ' + esc(fmtTime(e.time)) + '</span></div>').join('');
+  const all = (scanData && scanData.events) || [];
+  byId('eventList').innerHTML = items.map(e => alertRow(e,
+    all.findIndex(x => x.key === e.key && x.message === e.message && x.time === e.time)
+  )).join('');
 }
 function renderTasks(items) {
   if (!items.length) {
@@ -182,8 +209,8 @@ function renderTasks(items) {
     return;
   }
   byId('taskList').innerHTML = items.map(e =>
-    '<div class="hg-plugin-info-row"><span>' + esc(e.tag) + ' / ' + esc(e.action || '任务') + '</span>' +
-    '<span>状态 ' + esc(e.status) + ' · ' + esc(fmtTime(e.time)) + '</span></div>').join('');
+    '<div class="hg-plugin-info-row"><span>' + esc(e.category || '任务中心') + '</span>' +
+    '<span>' + esc(e.summary || e.action || '任务') + ' · ' + esc(fmtTime(e.time)) + '</span></div>').join('');
 }
 function renderSmart(items) {
   if (!items.length) {
@@ -191,7 +218,7 @@ function renderSmart(items) {
     return;
   }
   byId('smartList').innerHTML = items.map(e =>
-    '<div class="hg-plugin-info-row"><span>' + esc(e.message) + '</span><span>' +
+    '<div class="hg-plugin-info-row"><span>' + esc(e.summary || e.message) + '</span><span>' +
     pill(e.abnormal ? '需关注' : '正常', e.abnormal ? 'danger' : 'ok') + ' · ' + esc(fmtTime(e.time)) +
     '</span></div>').join('');
 }
@@ -202,8 +229,109 @@ function renderRules(cfg) {
   byId('cfgQuietStart').value = cfg.quietStart || '23:00';
   byId('cfgQuietEnd').value = cfg.quietEnd || '07:00';
   byId('cfgMutedTags').value = (cfg.mutedTags || []).join('\n');
-  byId('cfgWebhookEnabled').value = cfg.webhookEnabled ? 'on' : 'off';
-  byId('cfgWebhookUrl').value = cfg.webhookUrl || '';
+  channels = Array.isArray(cfg.channels) ? cfg.channels : [];
+  renderChannels();
+}
+function renderChannels() {
+  const list = byId('channelList');
+  if (!channels.length) {
+    list.innerHTML = '<p class="hg-field-hint">尚未配置通知渠道。添加 PushPlus 推送加或通用 Webhook 后，默认保持关闭，需要时启用并测试发送。</p>';
+    return;
+  }
+  list.innerHTML = channels.map(c => {
+    const detail = c.type === 'pushplus'
+      ? ('Token：' + (c.tokenMasked || '未设置') + (c.topic ? ' · 主题：' + c.topic : '') + ' · ' + (c.channel || 'wechat'))
+      : ('地址：' + (c.url || '未设置'));
+    return '<div class="ev-channel-row">' +
+      '<div class="ev-channel-main">' +
+        '<div class="ev-channel-name">' + esc(c.name) + ' ' + pill(c.enabled ? '已启用' : '已关闭', c.enabled ? 'ok' : 'neutral') + '</div>' +
+        '<div class="ev-channel-sub">' + esc(channelTypeName(c.type)) + ' · ' + esc(detail) + '</div>' +
+      '</div>' +
+      '<div class="ev-actions">' +
+        '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-ch-test="' + esc(c.id) + '">测试发送</button>' +
+        '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-ch-toggle="' + esc(c.id) + '">' + (c.enabled ? '停用' : '启用') + '</button>' +
+        '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-ch-edit="' + esc(c.id) + '">编辑</button>' +
+        '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-ch-del="' + esc(c.id) + '">删除</button>' +
+      '</div>' +
+    '</div>';
+  }).join('');
+}
+function syncChannelForm() {
+  const type = byId('chType').value;
+  byId('chPushFields').hidden = type !== 'pushplus';
+  byId('chWebhookFields').hidden = type !== 'webhook';
+}
+function resetChannelForm() {
+  editingChannelId = '';
+  byId('channelFormTitle').textContent = '新增通知渠道';
+  byId('btnCancelChannel').hidden = true;
+  byId('chType').value = 'pushplus';
+  byId('chName').value = '';
+  byId('chToken').value = '';
+  byId('chTopic').value = '';
+  byId('chPpChannel').value = 'wechat';
+  byId('chTemplate').value = 'markdown';
+  byId('chUrl').value = '';
+  syncChannelForm();
+}
+function startEditChannel(id) {
+  const c = channels.find(x => x.id === id);
+  if (!c) return;
+  editingChannelId = id;
+  byId('channelFormTitle').textContent = '编辑通知渠道：' + c.name;
+  byId('btnCancelChannel').hidden = false;
+  byId('chType').value = c.type;
+  byId('chName').value = c.name || '';
+  byId('chToken').value = c.tokenMasked || '';
+  byId('chTopic').value = c.topic || '';
+  byId('chPpChannel').value = c.channel || 'wechat';
+  byId('chTemplate').value = c.template || 'markdown';
+  byId('chUrl').value = c.url || '';
+  syncChannelForm();
+}
+async function persistChannels(next, message) {
+  try {
+    await api('set_config', { channels: next });
+    notify(message || '通知渠道已保存');
+    await refreshAll(false);
+  } catch (exc) {
+    notify(exc.message || '保存渠道失败', true);
+  }
+}
+async function saveChannel() {
+  const type = byId('chType').value;
+  const item = {
+    id: editingChannelId || (type + '-' + Date.now().toString(36)),
+    type: type,
+    name: byId('chName').value.trim(),
+    enabled: false,
+    token: byId('chToken').value.trim(),
+    topic: byId('chTopic').value.trim(),
+    channel: byId('chPpChannel').value,
+    template: byId('chTemplate').value,
+    url: byId('chUrl').value.trim(),
+  };
+  if (editingChannelId) {
+    const old = channels.find(x => x.id === editingChannelId);
+    if (old) item.enabled = Boolean(old.enabled);
+  }
+  const next = channels.slice();
+  const idx = next.findIndex(x => x.id === item.id);
+  if (idx >= 0) next[idx] = item; else next.push(item);
+  await persistChannels(next, editingChannelId ? '渠道已更新' : '渠道已添加');
+  resetChannelForm();
+}
+function showDetail(e) {
+  if (!e) return;
+  byId('detailMeta').innerHTML = [
+    infoRow('中文分类', esc(e.category || '其他系统事件')),
+    infoRow('中文摘要', esc(e.summary || '—')),
+    infoRow('级别 / 来源', esc(levelName(e)) + ' · ' + esc(sourceLabel(e.source))),
+    infoRow('标签 / 时间', '<span class="ev-chip">' + esc(e.tag) + '</span> · ' + esc(fmtTime(e.time))),
+    infoRow('合并次数', esc(e.count || 1) + ' 次'),
+  ].join('');
+  byId('detailRaw').textContent = e.message || e.summary || '（无原始日志）';
+  byId('detailModal').hidden = false;
 }
 async function refreshAll(force) {
   if (busy) return;
@@ -232,9 +360,15 @@ async function applyFilter() {
     const res = await api('events', {
       level: byId('filterLevel').value,
       source: byId('filterSource').value,
+      category: byId('filterCategory').value,
       q: byId('filterQuery').value.trim(),
       limit: 120,
     });
+    const sel = byId('filterCategory');
+    const current = sel.value;
+    const cats = res.categories || (scanData.summary && Object.keys(scanData.summary.byCategory || {})) || [];
+    sel.innerHTML = '<option value="">全部分类</option>' + cats.map(c =>
+      '<option value="' + esc(c) + '"' + (c === current ? ' selected' : '') + '>' + esc(c) + '</option>').join('');
     renderEvents(res.events || []);
   } catch (exc) {
     showError(exc.message || '筛选失败');
@@ -250,8 +384,7 @@ async function saveRules() {
       quietStart: byId('cfgQuietStart').value,
       quietEnd: byId('cfgQuietEnd').value,
       mutedTags: tags,
-      webhookEnabled: byId('cfgWebhookEnabled').value === 'on',
-      webhookUrl: byId('cfgWebhookUrl').value.trim(),
+      channels: channels,
     });
     notify('规则已保存');
     await refreshAll(true);
@@ -259,9 +392,9 @@ async function saveRules() {
     notify(exc.message || '保存失败', true);
   }
 }
-async function testWebhook() {
+async function testChannel(id) {
   try {
-    const res = await api('test_webhook', {});
+    const res = await api('test_channel', { id: id || '' });
     notify(res.message || '测试消息已发送');
   } catch (exc) {
     notify(exc.message || '测试发送失败', true);
@@ -271,16 +404,48 @@ function bindEvents() {
   doc.addEventListener('click', async ev => {
     const tab = ev.target.closest('[data-page]');
     if (tab) { switchPage(tab.getAttribute('data-page')); return; }
+    const cat = ev.target.closest('[data-category]');
+    if (cat) {
+      byId('filterCategory').value = cat.getAttribute('data-category');
+      switchPage('events');
+      await applyFilter();
+      return;
+    }
+    const row = ev.target.closest('[data-idx]');
+    if (row && scanData) {
+      const idx = Number(row.getAttribute('data-idx'));
+      showDetail((scanData.events || [])[idx]);
+      return;
+    }
+    if (ev.target.closest('#btnDetailClose') || ev.target === byId('detailModal')) {
+      byId('detailModal').hidden = true;
+      return;
+    }
+    const action = ev.target.closest('[data-ch-test],[data-ch-toggle],[data-ch-edit],[data-ch-del]');
+    if (action) {
+      const id = action.getAttribute('data-ch-test') || action.getAttribute('data-ch-toggle') ||
+        action.getAttribute('data-ch-edit') || action.getAttribute('data-ch-del');
+      if (action.hasAttribute('data-ch-test')) { await testChannel(id); return; }
+      if (action.hasAttribute('data-ch-edit')) { startEditChannel(id); return; }
+      const next = channels.map(c => c.id === id
+        ? Object.assign({}, c, { enabled: action.hasAttribute('data-ch-toggle') ? !c.enabled : c.enabled })
+        : c).filter(c => action.hasAttribute('data-ch-del') ? c.id !== id : true);
+      await persistChannels(next, action.hasAttribute('data-ch-del') ? '渠道已删除' : '渠道状态已更新');
+      if (editingChannelId === id) resetChannelForm();
+      return;
+    }
   });
   byId('refresh').addEventListener('click', () => refreshAll(true));
   byId('btnFilter').addEventListener('click', () => applyFilter());
   byId('filterQuery').addEventListener('keydown', ev => { if (ev.key === 'Enter') applyFilter(); });
   byId('btnSaveRules').addEventListener('click', () => saveRules());
-  byId('btnTestWebhook').addEventListener('click', () => testWebhook());
+  byId('chType').addEventListener('change', syncChannelForm);
+  byId('btnSaveChannel').addEventListener('click', () => saveChannel());
+  byId('btnCancelChannel').addEventListener('click', resetChannelForm);
 }
 try { initShell(); }
 catch (exc) { showError('界面初始化异常：' + (exc.message || exc)); }
-try { bindEvents(); }
+try { bindEvents(); resetChannelForm(); }
 catch (exc) { showError('事件绑定异常：' + (exc.message || exc)); }
 refreshAll(false);
 })();

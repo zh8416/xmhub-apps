@@ -18,7 +18,7 @@ import subprocess
 import time
 from pathlib import Path
 
-VERSION = '0.2.2'
+VERSION = '0.2.3'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
@@ -403,14 +403,17 @@ def largest_files(owner: str, roots: list, limit: int = 20) -> dict:
             full = default_root(owner) + relative if relative else ''
             if not _in_scope(full, roots):
                 continue
+            disp = display_path(full, owner)
+            dir_part = disp[:disp.rfind('/')] if '/' in disp else ''
             out.append({
                 'id': fid,
                 'name': name or '',
                 'path': full,
-                'displayPath': display_path(full, owner),
+                'displayPath': disp,
+                'displayDir': dir_part or '/',
                 'size': _fmt_size(size),
                 'suffix': (suffix or '').lower(),
-                'mtime': _fmt_size(msec),
+                'mtime': int(msec or 0),
             })
             if len(out) >= limit:
                 break

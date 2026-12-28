@@ -12,7 +12,27 @@
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
   <link rel="stylesheet" href="./styles.css?v=24864529a2b93a19" />
-  <style>[hidden]{display:none!important}</style>
+  <style>
+    [hidden]{display:none!important}
+    .hg-plugin-info-list,.hg-plugin-info-row{min-width:0;max-width:100%}
+    .hg-plugin-info-row>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ev-alert-row{display:flex;align-items:flex-start;gap:10px;min-width:0;max-width:100%;padding:10px 12px;border-radius:10px;background:var(--surface-recessed);border:1px solid var(--border-hairline);cursor:pointer}
+    .ev-alert-row:hover{border-color:var(--border-strong,var(--border))}
+    .ev-alert-main{flex:1;min-width:0}
+    .ev-alert-title{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+    .ev-alert-cat{font-weight:600;font-size:13px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+    .ev-alert-summary{font-size:12px;color:var(--text-muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ev-alert-meta{font-size:11px;color:var(--text-muted);flex-shrink:0;text-align:right;white-space:nowrap}
+    .ev-chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:var(--surface-recessed);border:1px solid var(--border-hairline);color:var(--text-muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+    .ev-channel-row{display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;padding:10px 12px;border-radius:10px;background:var(--surface-recessed);border:1px solid var(--border-hairline);flex-wrap:wrap}
+    .ev-channel-main{flex:1;min-width:140px}
+    .ev-channel-name{font-weight:600;font-size:13px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ev-channel-sub{font-size:11px;color:var(--text-muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ev-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap}
+    .ev-modal{position:absolute;inset:0;z-index:40;background:var(--background);display:flex;align-items:center;justify-content:center;padding:16px;overflow:auto}
+    .ev-modal-card{background:var(--card);color:var(--card-foreground);border:0.5px solid var(--border);border-radius:var(--border-radius-lg);padding:16px;width:min(100%,560px);max-height:90%;overflow:auto}
+    .ev-pre{white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;max-height:34vh;overflow:auto;font-size:12px;line-height:1.6;padding:10px 12px;border-radius:10px;background:var(--surface-recessed);border:1px solid var(--border-hairline);margin:8px 0}
+  </style>
 </head>
 <body>
   <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
@@ -46,7 +66,8 @@
               <button type="button" class="hg-segmented-btn" data-page="events" role="tab">事件</button>
               <button type="button" class="hg-segmented-btn" data-page="tasks" role="tab">任务</button>
               <button type="button" class="hg-segmented-btn" data-page="smart" role="tab">硬盘</button>
-              <button type="button" class="hg-segmented-btn" data-page="rules" role="tab">规则与外发</button>
+              <button type="button" class="hg-segmented-btn" data-page="rules" role="tab">规则与静默</button>
+              <button type="button" class="hg-segmented-btn" data-page="channels" role="tab">通知渠道</button>
               <button type="button" class="hg-segmented-btn" data-page="about" role="tab">说明</button>
             </div>
           </div>
@@ -59,7 +80,7 @@
               <div class="hg-dm-panel-head">
                 <div class="hg-dm-panel-title-wrap">
                   <h2 class="hg-dm-panel-title">告警概览</h2>
-                  <p class="hg-plugin-kicker">聚合系统日志、消息事件、任务记录与硬盘健康</p>
+                  <p class="hg-plugin-kicker">聚合系统日志、消息事件、任务记录与硬盘健康，并转为中文分类</p>
                 </div>
                 <span id="ovPill" class="hg-dm-status-pill hg-pill-neutral">读取中</span>
               </div>
@@ -67,39 +88,48 @@
             </section>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">活跃告警</h2><p class="hg-plugin-kicker">按级别与来源去重后的最新条目</p></div>
+                <div><h2 class="hg-dm-panel-title">事件种类归纳</h2><p class="hg-plugin-kicker">按中文分类统计活跃告警，点击条目可筛选对应事件</p></div>
+              </div>
+              <div id="ovCategories" class="hg-plugin-info-list"></div>
+            </section>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">活跃告警</h2><p class="hg-plugin-kicker">按中文分类归纳后的最新条目，点击查看原始日志</p></div>
               </div>
               <div id="ovAlerts" class="hg-plugin-info-list"></div>
             </section>
           </section>
 
-          <section id="page-events" class="hg-workbench-stack page" role="tabpanel">
+          <section id="page-events" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">事件列表</h2><p class="hg-plugin-kicker">相同模板自动合并计数，可筛选级别、来源与关键词</p></div>
+                <div><h2 class="hg-dm-panel-title">事件列表</h2><p class="hg-plugin-kicker">相同模板自动合并计数，中文分类归纳，点击条目查看完整原始日志</p></div>
               </div>
               <div class="hg-wb-toolbar">
-                <select id="filterLevel" class="hg-input" style="max-width:150px">
+                <select id="filterLevel" class="hg-input" style="max-width:140px">
                   <option value="">全部级别</option>
                   <option value="WARNING">警告及以上</option>
                   <option value="ERROR">错误及以上</option>
                   <option value="CRIT">严重及以上</option>
                 </select>
-                <select id="filterSource" class="hg-input" style="max-width:150px">
+                <select id="filterSource" class="hg-input" style="max-width:140px">
                   <option value="">全部来源</option>
                   <option value="system-log">系统日志</option>
                   <option value="smart">硬盘健康</option>
                   <option value="msgcenter">消息中心</option>
                   <option value="task">任务记录</option>
                 </select>
-                <input id="filterQuery" class="hg-input" type="search" placeholder="搜索标签或内容" style="max-width:220px" />
+                <select id="filterCategory" class="hg-input" style="max-width:180px">
+                  <option value="">全部分类</option>
+                </select>
+                <input id="filterQuery" class="hg-input" type="search" placeholder="搜索分类、标签或内容" style="max-width:200px" />
                 <button id="btnFilter" class="hg-btn hg-btn-glass hg-btn-sm" type="button">筛选</button>
               </div>
               <div id="eventList" class="hg-plugin-info-list"></div>
             </section>
           </section>
 
-          <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel">
+          <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
                 <div><h2 class="hg-dm-panel-title">最近任务</h2><p class="hg-plugin-kicker">只读展示任务中心历史记录</p></div>
@@ -108,7 +138,7 @@
             </section>
           </section>
 
-          <section id="page-smart" class="hg-workbench-stack page" role="tabpanel">
+          <section id="page-smart" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
                 <div><h2 class="hg-dm-panel-title">硬盘健康</h2><p class="hg-plugin-kicker">来自系统 SMART 历史库的最新记录</p></div>
@@ -117,7 +147,7 @@
             </section>
           </section>
 
-          <section id="page-rules" class="hg-workbench-stack page" role="tabpanel">
+          <section id="page-rules" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
                 <div><h2 class="hg-dm-panel-title">聚合与静默规则</h2><p class="hg-plugin-kicker">只影响本插件的告警展示与标记，不修改系统设置</p></div>
@@ -162,49 +192,108 @@
                 </div>
               </div>
             </section>
+          </section>
+
+          <section id="page-channels" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">Webhook 外发（默认关闭）</h2><p class="hg-plugin-kicker">本版本仅支持手动测试发送，不做后台自动推送</p></div>
+                <div><h2 class="hg-dm-panel-title">通知渠道列表</h2><p class="hg-plugin-kicker">支持 PushPlus 推送加与通用 Webhook，新增渠道类型只需扩展一行配置</p></div>
+              </div>
+              <div id="channelList" class="hg-plugin-info-list"></div>
+            </section>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 id="channelFormTitle" class="hg-dm-panel-title">新增通知渠道</h2><p class="hg-plugin-kicker">渠道默认关闭，保存后需启用并点击测试发送才会发出消息</p></div>
               </div>
               <div class="hg-dm-panel-body">
-                <div>
-                  <label class="hg-field-label" for="cfgWebhookEnabled">启用状态</label>
-                  <select id="cfgWebhookEnabled" class="hg-input">
-                    <option value="off">关闭（推荐）</option>
-                    <option value="on">启用</option>
-                  </select>
+                <div class="hg-field-grid">
+                  <div>
+                    <label class="hg-field-label" for="chType">渠道类型</label>
+                    <select id="chType" class="hg-input">
+                      <option value="pushplus">PushPlus 推送加</option>
+                      <option value="webhook">通用 Webhook</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="hg-field-label" for="chName">渠道名称</label>
+                    <input id="chName" class="hg-input" type="text" placeholder="如：微信推送 / 企业微信机器人" />
+                  </div>
                 </div>
-                <div style="margin-top:12px">
-                  <label class="hg-field-label" for="cfgWebhookUrl">Webhook 地址</label>
-                  <input id="cfgWebhookUrl" class="hg-input" type="url" placeholder="https://..." />
+                <div id="chPushFields" style="margin-top:12px">
+                  <div class="hg-field-grid">
+                    <div>
+                      <label class="hg-field-label" for="chToken">PushPlus Token</label>
+                      <input id="chToken" class="hg-input" type="text" placeholder="在 pushplus.plus 获取" autocomplete="off" />
+                    </div>
+                    <div>
+                      <label class="hg-field-label" for="chTopic">群组主题（可选）</label>
+                      <input id="chTopic" class="hg-input" type="text" placeholder="一对一推送留空" />
+                    </div>
+                    <div>
+                      <label class="hg-field-label" for="chPpChannel">推送通道</label>
+                      <select id="chPpChannel" class="hg-input">
+                        <option value="wechat">微信</option>
+                        <option value="webhook">企业微信</option>
+                        <option value="dingtalk">钉钉</option>
+                        <option value="feishu">飞书</option>
+                        <option value="email">邮件</option>
+                        <option value="sms">短信</option>
+                      </select>
+                    </div>
+                    <div>
+                      <label class="hg-field-label" for="chTemplate">消息格式</label>
+                      <select id="chTemplate" class="hg-input">
+                        <option value="markdown">Markdown</option>
+                        <option value="html">HTML</option>
+                        <option value="text">纯文本</option>
+                      </select>
+                    </div>
+                  </div>
+                </div>
+                <div id="chWebhookFields" style="margin-top:12px" hidden>
+                  <label class="hg-field-label" for="chUrl">Webhook 地址</label>
+                  <input id="chUrl" class="hg-input" type="url" placeholder="https://..." />
                 </div>
                 <div class="hg-wb-toolbar" style="margin-top:14px">
-                  <span class="hg-field-hint">只有显式开启并填写地址后，才会向该地址发送一条测试 JSON 消息。</span>
-                  <button id="btnTestWebhook" class="hg-btn hg-btn-glass hg-btn-sm" type="button">测试发送</button>
+                  <span class="hg-field-hint">Token 以脱敏形式展示，编辑时留空或保持掩码即沿用原值。</span>
+                  <button id="btnCancelChannel" class="hg-btn hg-btn-glass hg-btn-sm" type="button" hidden>取消编辑</button>
+                  <button id="btnSaveChannel" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存渠道</button>
                 </div>
               </div>
             </section>
           </section>
 
-          <section id="page-about" class="hg-workbench-stack page" role="tabpanel">
+          <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于事件通知中心</h2><p class="hg-plugin-kicker">插件版本 0.1.1 · 只读聚合版</p></div>
+                <div><h2 class="hg-dm-panel-title">关于事件通知中心</h2><p class="hg-plugin-kicker">插件版本 0.2.0 · 中文归类与多渠道版</p></div>
               </div>
               <div class="hg-dm-panel-body">
                 <p><strong>数据来源</strong>：系统运行日志 <code>/log/messages.log</code>、消息中心事件库、任务中心历史、SMART 硬盘健康记录与网络状态接口，全部以只读方式访问。</p>
-                <p><strong>边界</strong>：不会写入官方数据库或系统日志，不会自动删除任何记录，不会修改固件通知设置；Webhook 默认关闭，只在你主动开启并点击测试时发送一条测试消息。</p>
-                <p><strong>去重与静默</strong>：相同标签与相似内容会合并计数；静默时段与静默标签只影响本插件的活跃告警判定，原始系统数据保持不变。</p>
+                <p><strong>中文归纳</strong>：按标签与消息模板归为「米家互联」「网络连通」「系统服务」「网页接口」「远程登录」「硬盘健康」等中文类别，并给出简短中文摘要；固件误以 ERR 级别打印的成功日志已自动降级，点击任意条目可查看完整原始日志。</p>
+                <p><strong>边界</strong>：不会写入官方数据库或系统日志，不会自动删除任何记录，不会修改固件通知设置；通知渠道默认全部关闭，只在你主动启用并点击「测试发送」时发出一条测试消息，不做后台自动推送。</p>
               </div>
             </section>
           </section>
         </main>
+
+        <div id="detailModal" class="ev-modal" hidden>
+          <div class="ev-modal-card">
+            <div class="hg-dm-panel-head">
+              <div><h2 class="hg-dm-panel-title">事件详情</h2><p class="hg-plugin-kicker">中文分类与完整原始日志</p></div>
+              <button id="btnDetailClose" class="hg-btn hg-btn-glass hg-btn-sm" type="button">关闭</button>
+            </div>
+            <div id="detailMeta" class="hg-plugin-info-list"></div>
+            <pre id="detailRaw" class="ev-pre"></pre>
+          </div>
+        </div>
+
         <div id="toastHost" class="hg-toast-host" hidden>
           <div id="toast" class="hg-toast-banner hg-modal-info-box" role="status"><span class="hg-toast-text"></span></div>
         </div>
       </div>
     </div>
   </div>
-  <script src="app.js?v=0.1.1" defer></script>
+  <script src="app.js?v=0.2.0" defer></script>
 </body>
 </html>
