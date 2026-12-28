@@ -151,7 +151,7 @@
                 <h3 class="hg-dm-panel-title" style="font-size:14px">当前是只读分析版本</h3>
                 <p>本插件只读取系统自带的索引缓存、回收站记录与硬盘 SMART 信息，不会修改任何官方数据库，也不会删除、移动你的任何文件。结果在 5 分钟内复用缓存，点右上角「重新扫描」可立即刷新。</p>
                 <h3 class="hg-dm-panel-title" style="font-size:14px">只扫描用户自己的数据</h3>
-                <p>重复文件、大文件与类型统计严格限定在机主数据目录（<code>/home/机主ID/pool0/data/</code>）之内，可在「概览」点「调整扫描范围」进一步收窄到 <code>ISCSI</code> 等具体文件夹。系统目录（Docker、插件、配置、备份等）一律不纳入排查。</p>
+                <p>重复文件、大文件与类型统计严格限定在机主数据目录（<code>/home/机主ID/pool0/data/</code>）之内，这是 App 中实际可管理的用户数据范围。可在「概览」点「调整扫描范围」填写任意层数的相对路径（如 <code>ISCSI</code>、<code>ISCSI/备份/2026</code>）。系统目录（Docker、插件、配置、备份等）一律不纳入排查。</p>
                 <h3 class="hg-dm-panel-title" style="font-size:14px">数据来源</h3>
                 <ul>
                   <li><strong>重复文件</strong>：系统 dupcheck 缓存，按内容哈希分组，显示每组可释放空间。</li>
@@ -182,8 +182,10 @@
             <button type="button" class="hg-modal-close-btn" data-scope-close aria-label="关闭">×</button>
           </div>
           <div class="hg-modal-body">
+            <label class="hg-field-label" for="scopeInput">扫描目录（相对路径，每行一个）</label>
+            <textarea id="scopeInput" class="hg-input" rows="5" placeholder="例如 ISCSI 或 ISCSI/备份/2026；留空表示扫描全部用户数据"></textarea>
             <div id="scopeOptions" class="hg-plugin-info-list"></div>
-            <p class="hg-field-hint">不选具体文件夹表示扫描全部用户数据；勾选一个或多个文件夹后只统计这些目录。</p>
+            <p class="hg-field-hint">相对 <code>/home/机主ID/pool0/data/</code>，不限层数；可点下方目录追加到输入框。留空表示扫描全部用户数据，系统目录永远排除在外。</p>
           </div>
           <div class="hg-modal-footer">
             <button type="button" class="hg-btn hg-btn-glass" data-scope-close>取消</button>

@@ -69,10 +69,11 @@ def read_scope(owner: str) -> list:
         for item in subs:
             if not isinstance(item, str):
                 continue
-            name = item.strip().strip('/')
-            if not name or '/' in name or '\\' in name or name in ('.', '..') or '..' in name:
+            rel = item.strip().replace('\\', '/').strip('/')
+            parts = rel.split('/') if rel else []
+            if not rel or any(p in ('.', '..') or not p for p in parts) or '//' in rel:
                 continue
-            root = base + name + '/'
+            root = base + rel + '/'
             if _in_scope(root, [base]):
                 roots.append(root)
         return sorted(set(roots)) or [base]
@@ -81,7 +82,7 @@ def read_scope(owner: str) -> list:
 
 
 def save_scope(owner: str, subdirs: list) -> dict:
-    """把扫描范围收窄到机主数据下的一个或多个顶层目录；空列表表示全部用户数据。"""
+    """把扫描范围收窄到机主数据下的一个或多个相对路径（不限层数）；空列表表示全部用户数据。"""
     if not USER_RE.fullmatch(owner):
         raise ValueError('无效机主标识')
     if not isinstance(subdirs, list):
@@ -90,14 +91,17 @@ def save_scope(owner: str, subdirs: list) -> dict:
     clean = []
     for item in subdirs:
         if not isinstance(item, str):
-            raise ValueError('目录名格式不正确')
-        name = item.strip().strip('/')
-        if not name or '/' in name or '\\' in name or name in ('.', '..') or '..' in name:
-            raise ValueError('只能选择用户数据下的顶层目录：%s' % item)
-        root = base + name + '/'
+            raise ValueError('目录格式不正确')
+        raw = item.strip()
+        if raw.startswith('/') or '\\' in raw:
+            raise ValueError('请填写相对路径，不要以 / 开头：%s' % item)
+        rel = raw.strip('/')
+        if not rel or '..' in rel.split('/') or '.' in rel.split('/') or '//' in rel:
+            raise ValueError('请填写用户数据目录下的相对路径：%s' % item)
+        root = base + rel + '/'
         if not _in_scope(root, [base]):
             raise ValueError('不允许扫描系统目录：%s' % item)
-        clean.append(name)
+        clean.append(rel)
     clean = sorted(set(clean))
     STATE.mkdir(parents=True, exist_ok=True)
     scope_file(owner).write_text(
@@ -108,7 +112,7 @@ def save_scope(owner: str, subdirs: list) -> dict:
 
 
 def scope_options(owner: str) -> list:
-    """列出机主数据目录下的顶层文件夹，供界面选择收窄范围。"""
+    """列出机主数据目录下的文件夹相对路径（不限层数），供界面选择或输入。"""
     path = _findex_db()
     conn = _ro_conn(path) if path else None
     if conn is None or not USER_RE.fullmatch(owner):
@@ -120,9 +124,14 @@ def scope_options(owner: str) -> list:
         if not exists:
             return []
         rows = conn.execute(
-            'SELECT name FROM %s WHERE parent=0 AND (mode & 61440)=40960 '
-            'AND substr(name,1,1)!=? ORDER BY name LIMIT 100' % table, ('.',)).fetchall()
-        return [str(r[0]) for r in rows if r[0]]
+            'SELECT id FROM %s WHERE (mode & 61440)=40960 AND substr(name,1,1)!=? LIMIT 500'
+            % table, ('.',)).fetchall()
+        out = set()
+        for (fid,) in rows:
+            rel = _path_of(conn, table, fid)
+            if rel:
+                out.add(rel)
+        return sorted(out)[:500]
     except sqlite3.Error:
         return []
     finally:
@@ -302,8 +311,23 @@ def largest_files(owner: str, roots: list, limit: int = 20) -> dict:
         conn.close()
 
 
-def type_breakdown(owner: str, roots: list, limit: int = 12, single_top: str = '') -> list:
-    """按文件类型统计；收窄到单个顶层目录时只统计该目录子树。"""
+def _dir_id(conn, table: str, rel: str):
+    """沿相对路径逐层查找目录节点 ID（不限层数）。"""
+    cur = 0
+    for part in rel.split('/'):
+        if not part:
+            return None
+        row = conn.execute(
+            'SELECT id FROM %s WHERE parent=? AND name=? AND (mode & 61440)=40960 LIMIT 1'
+            % table, (cur, part)).fetchone()
+        if not row:
+            return None
+        cur = row[0]
+    return cur
+
+
+def type_breakdown(owner: str, subdirs: list, limit: int = 12) -> list:
+    """按文件类型统计；收窄范围时只统计所选相对路径目录的子树。"""
     path = _findex_db()
     conn = _ro_conn(path) if path else None
     if conn is None or not USER_RE.fullmatch(owner):
@@ -314,33 +338,39 @@ def type_breakdown(owner: str, roots: list, limit: int = 12, single_top: str = '
                               (table,)).fetchone()
         if not exists:
             return []
-        if single_top:
-            root_id = conn.execute(
-                'SELECT id FROM %s WHERE parent=0 AND name=? AND (mode & 61440)=40960'
-                % table, (single_top,)).fetchone()
-            if not root_id:
-                return []
+        merged = {}
+        targets = []
+        for rel in (subdirs or []):
+            did = _dir_id(conn, table, rel)
+            if did is not None:
+                targets.append(did)
+        if subdirs and not targets:
+            return []
+        if targets:
             sql = (
                 'WITH RECURSIVE sub(id) AS ('
-                'SELECT id FROM %s WHERE id=? '
+                'SELECT id FROM %s WHERE id IN (%s) '
                 'UNION ALL '
                 'SELECT c.id FROM %s c JOIN sub s ON c.parent=s.id) '
                 'SELECT COALESCE(NULLIF(suffix,?), ?) AS kind, COUNT(*), SUM(size) '
                 'FROM %s WHERE id IN (SELECT id FROM sub) '
                 'AND (mode & 61440)=32768 AND substr(name,1,1)!=? '
-                'GROUP BY kind ORDER BY SUM(size) DESC LIMIT ?'
-            ) % (table, table, table)
-            params = ('', '无扩展名', root_id[0], '.', limit)
+                'GROUP BY kind'
+            ) % (table, ','.join('?' * len(targets)), table, table)
+            rows = conn.execute(sql, list(targets) + ['', '无扩展名', '.']).fetchall()
         else:
             sql = (
                 'SELECT COALESCE(NULLIF(suffix,?), ?) AS kind, COUNT(*), SUM(size) '
                 'FROM %s WHERE (mode & 61440)=32768 AND substr(name,1,1)!=? '
-                'GROUP BY kind ORDER BY SUM(size) DESC LIMIT ?'
+                'GROUP BY kind'
             ) % table
-            params = ('', '无扩展名', '.', limit)
-        rows = conn.execute(sql, params).fetchall()
-        return [{'kind': str(k or ''), 'count': _fmt_size(c), 'size': _fmt_size(s)}
-                for k, c, s in rows]
+            rows = conn.execute(sql, ('', '无扩展名', '.')).fetchall()
+        for kind, cnt, size in rows:
+            k = str(kind or '')
+            item = merged.setdefault(k, {'kind': k, 'count': 0, 'size': 0})
+            item['count'] += _fmt_size(cnt)
+            item['size'] += _fmt_size(size)
+        return sorted(merged.values(), key=lambda x: x['size'], reverse=True)[:limit]
     except sqlite3.Error:
         return []
     finally:
@@ -421,19 +451,18 @@ def scan(owner: str, force: bool = False) -> dict:
         except (OSError, ValueError):
             pass
     base = default_root(owner)
-    single_top = ''
-    if len(roots) == 1 and roots[0] != base and roots[0].startswith(base):
-        single_top = roots[0][len(base):].rstrip('/')
+    subdirs = sorted({r[len(base):].rstrip('/') for r in roots if r != base})
     result = {
         'ok': True,
         'version': VERSION,
         'owner': owner,
         'generatedAt': now,
-        'scope': {'roots': roots, 'default': base, 'options': scope_options(owner)},
+        'scope': {'roots': roots, 'default': base, 'subdirs': subdirs,
+                  'options': scope_options(owner)},
         'capacity': capacity(),
         'duplicates': duplicates(owner, roots),
         'largest': largest_files(owner, roots),
-        'types': type_breakdown(owner, roots, single_top=single_top),
+        'types': type_breakdown(owner, subdirs),
         'trash': trash_summary(owner),
         'smart': smart_history(),
     }

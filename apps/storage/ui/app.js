@@ -296,26 +296,26 @@ async function refreshAll(force) {
 async function openScopeModal() {
   try {
     const st = await api('get_scope');
-    const current = st.roots || [];
-    const isAll = current.length === 1 && current[0] === st.default;
+    const current = (st.roots || []).filter(r => r !== st.default)
+      .map(r => r.slice((st.default || '').length).replace(/\/$/, ''));
+    byId('scopeInput').value = current.join('\n');
     const options = st.options || [];
     byId('scopeOptions').innerHTML = options.length
-      ? options.map(name => {
-          const checked = !isAll && current.indexOf(st.default + name + '/') >= 0;
-          return '<label class="hg-plugin-info-row"><span>' + esc(name) + '</span>' +
-            '<input type="checkbox" data-scope-dir="' + esc(name) + '"' + (checked ? ' checked' : '') + '></label>';
-        }).join('')
-      : '<p class="hg-field-hint">未读取到用户数据目录列表，可稍后重试。</p>';
+      ? '<div class="hg-field-hint">可选目录（点击追加，支持继续输入多层子目录）：</div>' +
+        options.slice(0, 60).map(name =>
+          '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-scope-pick="' +
+          esc(name) + '">' + esc(name) + '</button> ').join(' ')
+      : '<p class="hg-field-hint">未读取到用户数据目录列表，可直接输入相对路径。</p>';
     byId('scopeModal').hidden = false;
   } catch (exc) {
     notify(exc.message || '读取范围失败', true);
   }
 }
 async function saveScope() {
-  const picked = Array.from(doc.querySelectorAll('[data-scope-dir]:checked'))
-    .map(el => el.getAttribute('data-scope-dir'));
+  const picked = byId('scopeInput').value.split('\n')
+    .map(s => s.trim()).filter(Boolean);
   try {
-    const res = await api('set_scope', { subdirs: picked });
+    await api('set_scope', { subdirs: picked });
     byId('scopeModal').hidden = true;
     notify(picked.length ? '已限定到 ' + picked.join('、') : '已恢复扫描全部用户数据');
     await refreshAll(true);
@@ -328,6 +328,15 @@ function bindEvents() {
     const tab = ev.target.closest('[data-page]');
     if (tab) { switchPage(tab.getAttribute('data-page')); return; }
     if (ev.target.closest('[data-scope-close]')) { byId('scopeModal').hidden = true; return; }
+    const pick = ev.target.closest('[data-scope-pick]');
+    if (pick) {
+      const box = byId('scopeInput');
+      const name = pick.getAttribute('data-scope-pick') || '';
+      const lines = box.value.split('\n').map(s => s.trim()).filter(Boolean);
+      if (lines.indexOf(name) < 0) lines.push(name);
+      box.value = lines.join('\n');
+      return;
+    }
     if (ev.target.closest('#btnScope')) { await openScopeModal(); return; }
     if (ev.target.closest('#scopeSave')) { await saveScope(); return; }
   });
