@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "name": "iSCSI 存储",
-  "generatedAt": 1798344226,
+  "name": "zh8416 社区插件",
+  "generatedAt": 1798440966,
   "categories": [
     {
       "id": "monitoring",
@@ -43,7 +43,7 @@
       "signature": "bundles/iscsi-1.0.14.bundle.zip.sig",
       "releaseTag": "plugin-iscsi-v1.0.14",
       "assetName": "iscsi-1.0.14.mihub",
-      "assetSize": 1168089,
+      "assetSize": 1168090,
       "sha256": "809670835be48a06a224d979e9b6901350973dde48f6fc44ef2b09c8243ecea5",
       "iconSha256": "b7ef5c0c14c6329ac631ea0ab7e8c5427846a17b18771008c79a06dc340f8683",
       "icon": "icons/iscsi.png",
@@ -59,6 +59,41 @@
       "extension": {
         "author": "zh8416",
         "source": "https://github.com/zh8416/xmhub-iscsi",
+        "license": "GPL-3.0-or-later",
+        "minHubVersion": "1.3.4",
+        "architecture": "linux-arm64"
+      }
+    },
+    {
+      "id": "storage",
+      "name": "存储与重复文件治理",
+      "version": "0.1.0",
+      "category": "files",
+      "categoryLabel": "文件共享",
+      "summary": "只读分析空间占用、重复文件、大文件、回收站与硬盘健康，安全掌握存储状况。",
+      "pluginId": 59105,
+      "port": 19894,
+      "uiKey": "storage",
+      "bundle": "bundles/storage-0.1.0.bundle.zip",
+      "signature": "bundles/storage-0.1.0.bundle.zip.sig",
+      "releaseTag": "plugin-storage-v0.1.0",
+      "assetName": "storage-0.1.0.mihub",
+      "assetSize": 102882,
+      "sha256": "ee0bac2bbab539d25da780c33ad03049209df4e5bd241a2ae3f1765d105f8528",
+      "iconSha256": "a735fe174e81505cfefad2cbbc5c68d7c40a568095d504373457d48ff509eb04",
+      "icon": "icons/storage.png",
+      "channel": "stable",
+      "navigation": {
+        "entryPath": "/plugin/__URL_USER_ID__/storage/",
+        "sortid": 59105,
+        "urls": []
+      },
+      "entry": {
+        "type": "unix-http"
+      },
+      "extension": {
+        "author": "zh8416",
+        "source": "https://github.com/zh8416/xmhub-apps",
         "license": "GPL-3.0-or-later",
         "minHubVersion": "1.3.4",
         "architecture": "linux-arm64"
