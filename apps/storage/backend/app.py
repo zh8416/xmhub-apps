@@ -79,7 +79,7 @@ def _serve_media(environ, start_response, owner):
     start, end = 0, size - 1
     status = '200 OK'
     if spec.startswith('bytes='):
-        m = re.fullmatch(r'bytes=(\d*)-(\d*)', spec[6:].strip())
+        m = re.fullmatch(r'bytes=(\d*)-(\d*)', spec.strip())
         if m:
             s, e = m.group(1), m.group(2)
             if s:
