@@ -258,23 +258,20 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     '<div class="st-vp">' +
     '<div class="st-vp-stage">' +
     '<video class="st-player" preload="auto" playsinline></video>' +
-    '<div class="st-vp-loading" hidden>正在定位…</div>' +
+    '<button type="button" class="st-vp-corner st-vp-mute" title="静音">🔊</button>' +
+    '<button type="button" class="st-vp-corner st-vp-full" title="全屏">⛶</button>' +
     '</div>' +
     '<div class="st-vp-bar">' +
-    '<button type="button" data-vp="toggle">▶ 播放</button>' +
     '<input type="range" class="st-vp-seek" min="0" max="1000" value="0" step="1" aria-label="播放进度" />' +
     '<span class="st-vp-time">00:00 / ' + fmtDuration(total) + '</span>' +
-    '<button type="button" data-vp="mute">🔊</button>' +
-    '<button type="button" data-vp="full">全屏</button>' +
     '</div></div>';
   const wrap = body.querySelector('.st-vp');
+  const stage = body.querySelector('.st-vp-stage');
   const video = body.querySelector('video');
-  const overlay = body.querySelector('.st-vp-loading');
   const seek = body.querySelector('.st-vp-seek');
   const timeEl = body.querySelector('.st-vp-time');
-  const toggle = body.querySelector('[data-vp="toggle"]');
-  const mute = body.querySelector('[data-vp="mute"]');
-  const full = body.querySelector('[data-vp="full"]');
+  const mute = body.querySelector('.st-vp-mute');
+  const full = body.querySelector('.st-vp-full');
   const p = { token, video, seek, timeEl, total, offset: 0, segmentDuration: 0,
               seeking: false, wasPlaying: false, small, blobUrl: '',
               controller: null, busy: false, src, key, rel };
@@ -311,12 +308,10 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     p.busy = true;
     p.seeking = true;
     video.pause();
-    overlay.hidden = false;
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(target / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
     if (p.controller) p.controller.abort();
     p.controller = new AbortController();
-    hint.textContent = modeLabel + ' · 正在定位到 ' + fmtDuration(target) + '…';
     const qs = p.key ? ('key=' + encodeURIComponent(p.key)) : ('path=' + encodeURIComponent(p.rel));
     const url = apiAsset('segment?' + qs + '&start=' + encodeURIComponent(Math.max(0, target).toFixed(2)));
     try {
@@ -328,14 +323,10 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       if (segDur > 0) p.segmentDuration = segDur;
       applyBlob(blob, target, autoplay);
       p.seeking = false;
-      overlay.hidden = true;
       updateProgress();
-      hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，拖动进度条可自由跳转') +
-        '；关闭弹窗将立即停止播放。';
     } catch (exc) {
       if ((exc && exc.name === 'AbortError') || token !== previewToken || videoPlayer !== p) return;
       p.seeking = false;
-      overlay.hidden = true;
       updateProgress();
       hint.textContent = '片段加载失败：' + (exc.message || exc);
     } finally {
@@ -344,17 +335,45 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   }
   video.addEventListener('timeupdate', updateProgress);
   video.addEventListener('loadedmetadata', updateProgress);
-  video.addEventListener('play', () => { if (videoPlayer === p) toggle.textContent = '❚❚ 暂停'; });
-  video.addEventListener('pause', () => { if (videoPlayer === p) toggle.textContent = '▶ 播放'; });
   video.addEventListener('ended', () => {
     if (videoPlayer !== p || small || p.total <= 0) return;
     const cur = p.offset + (video.currentTime || 0);
     if (cur < p.total - 2) loadSegment(cur, true);
   });
-  toggle.addEventListener('click', () => {
-    if (videoPlayer !== p) return;
-    if (!video.src) { loadSegment(0, true); return; }
-    if (video.paused) video.play().catch(() => {}); else video.pause();
+  function seekBy(delta) {
+    const cur = p.offset + (video.currentTime || 0);
+    const target = Math.max(0, Math.min(p.total > 0 ? p.total : cur + delta, cur + delta));
+    const autoplay = !video.paused;
+    if (small || (p.segmentDuration > 0 &&
+                  target >= p.offset - 0.5 && target <= p.offset + p.segmentDuration - 0.3)) {
+      p.seeking = false;
+      if (video.src) {
+        video.currentTime = small ? target : Math.max(0, target - p.offset);
+        safePlay(autoplay);
+      } else {
+        loadSegment(target, autoplay);
+        return;
+      }
+      updateProgress();
+    } else {
+      loadSegment(target, autoplay);
+    }
+  }
+  let clickTimer = null;
+  stage.addEventListener('click', () => {
+    if (clickTimer) return;
+    clickTimer = setTimeout(() => {
+      clickTimer = null;
+      if (videoPlayer !== p) return;
+      if (!video.src) { loadSegment(0, true); return; }
+      if (video.paused) safePlay(true); else video.pause();
+    }, 220);
+  });
+  stage.addEventListener('dblclick', ev => {
+    if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
+    if (videoPlayer !== p || !video.src) return;
+    const rect = stage.getBoundingClientRect();
+    seekBy((ev.clientX - rect.left) > rect.width / 2 ? 10 : -10);
   });
   seek.addEventListener('input', () => {
     if (videoPlayer !== p || p.total <= 0) return;
@@ -381,11 +400,13 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       loadSegment(target, autoplay);
     }
   });
-  mute.addEventListener('click', () => {
+  mute.addEventListener('click', ev => {
+    ev.stopPropagation();
     video.muted = !video.muted;
     mute.textContent = video.muted ? '🔇' : '🔊';
   });
-  full.addEventListener('click', () => {
+  full.addEventListener('click', ev => {
+    ev.stopPropagation();
     if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
     else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
   });
@@ -528,7 +549,7 @@ function renderDup() {
       const keep = f.path === g.suggestedKeep;
       const checkbox = '<label class="st-thumb-check" title="勾选保留">' +
         '<input type="checkbox" data-dup-keep="' + gi + '" data-dup-path="' + esc(f.path) + '"' +
-        (keep ? ' checked' : '') + ' /></label>';
+        (keep ? ' checked' : '') + ' /><span class="st-check-mark"></span></label>';
       const preview = f.isImage || f.isVideo
         ? '<button type="button" class="st-thumb" data-preview-group="' + gi + '" data-preview-index="' + fi + '">' +
           '<img loading="lazy" src="' + esc(apiAsset('thumb?path=' + encodeURIComponent(f.displayPath))) +

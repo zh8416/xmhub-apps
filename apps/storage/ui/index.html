@@ -50,7 +50,11 @@
     .st-card-path{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-size:11px}
     .st-thumb-wrap{position:relative;width:100%;height:92px;cursor:pointer}
     .st-thumb-check{position:absolute;top:7px;left:7px;z-index:2;width:22px;height:22px;padding:0;margin:0;border-radius:6px;background:var(--surface-glass-3);border:1px solid var(--border-hairline);display:flex;align-items:center;justify-content:center;cursor:pointer}
-    .st-thumb-check input{margin:0;cursor:pointer}
+    .st-thumb-check input{position:absolute;opacity:0;width:0;height:0;margin:0}
+    .st-check-mark{width:14px;height:14px;border-radius:4px;border:1.5px solid var(--text-muted);background:var(--surface-glass-3);display:block;position:relative}
+    .st-thumb-check input:checked + .st-check-mark{background:var(--accent-primary);border-color:var(--accent-primary)}
+    .st-thumb-check input:checked + .st-check-mark::after{content:"";position:absolute;left:4px;top:1px;width:4px;height:8px;border:solid #fff;border-width:0 2px 2px 0;transform:rotate(45deg)}
+    .st-thumb-check input:focus-visible + .st-check-mark{outline:2px solid var(--accent-primary);outline-offset:2px}
     .st-card-path-btn{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;padding:3px 0;background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer}
     .st-card-path-btn:hover{color:var(--text-primary)}
     .st-scope-row{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:8px}
@@ -61,19 +65,20 @@
     .st-dir-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
     .st-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap}
     .st-modal-card{width:min(100%,560px);padding:16px;overflow:auto;background:var(--surface-glass-3);color:var(--text-primary)}
-    .st-modal-preview{width:min(100%,760px);max-width:min(100%,760px)}
+    .st-modal-preview{width:min(100%,760px);max-width:min(100%,760px);max-height:92vh;overflow:hidden;display:flex;flex-direction:column}
+    .st-modal-preview .hg-modal-body{min-height:0;overflow:hidden;flex:1 1 auto;display:flex;flex-direction:column}
     .st-modal-card .hg-modal-header{padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid var(--border-hairline)}
     .st-modal-card .hg-modal-title{margin:0;font-size:15px;font-weight:700;color:var(--text-primary)}
     .st-fullpath{word-break:break-all;white-space:normal;background:var(--surface-recessed);border-radius:10px;padding:10px;font-size:12px;margin:8px 0}
     .st-player{width:100%;max-height:58vh;background:var(--surface-recessed);border-radius:10px;object-fit:contain}
-    .st-vp{width:100%;border-radius:10px;overflow:hidden;background:var(--surface-recessed)}
-    .st-vp-stage{position:relative;width:100%}
-    .st-vp-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--surface-glass-3);opacity:.88;color:var(--text-primary);font-size:13px;pointer-events:none}
-    .st-vp-loading[hidden]{display:none}
-    .st-vp video{width:100%;max-height:56vh;display:block;background:#000;object-fit:contain}
-    .st-vp-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap}
-    .st-vp-bar button{border:0.5px solid var(--border-hairline);background:var(--surface-glass-3);color:var(--text-primary);border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer}
-    .st-vp-seek{flex:1 1 160px;min-width:100px;accent-color:var(--accent-primary);cursor:pointer}
+    .st-vp{width:100%;min-height:0;display:flex;flex-direction:column;gap:8px}
+    .st-vp-stage{position:relative;width:100%;display:flex;align-items:center;justify-content:center;background:#000;border-radius:10px;overflow:hidden;cursor:pointer}
+    .st-vp-stage video{width:auto;height:auto;max-width:100%;max-height:min(58vh,calc(92vh - 210px));display:block;object-fit:contain}
+    .st-vp-corner{position:absolute;bottom:10px;z-index:2;border:0.5px solid rgba(255,255,255,.35);background:rgba(20,24,30,.55);color:#fff;border-radius:8px;padding:5px 9px;font-size:12px;cursor:pointer}
+    .st-vp-mute{left:10px}
+    .st-vp-full{right:10px}
+    .st-vp-bar{display:flex;align-items:center;gap:10px;flex-wrap:nowrap;padding:0 2px}
+    .st-vp-seek{flex:1 1 auto;min-width:0;accent-color:var(--accent-primary);cursor:pointer}
     .st-vp-time{font-size:11px;color:var(--text-secondary);white-space:nowrap;font-variant-numeric:tabular-nums}
     .st-scroller{max-height:62vh;overflow:auto;min-width:0}
   </style>
@@ -139,7 +144,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">按文件类型占用</h2></div>
               <div id="ovTypes" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.3.8 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-dup" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -153,7 +158,7 @@
               </div>
               <div id="dupRows" class="st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.3.8 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-filetypes" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -176,7 +181,7 @@
                 </div>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="filetypesVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="filetypesVersion">插件版本 0.3.8 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-large" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -184,7 +189,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">大文件排行</h2></div>
               <div id="largeRows" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.3.8 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-trash" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -208,7 +213,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">操作记录</h2></div>
               <div id="opList" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.3.8 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-settings" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -241,13 +246,13 @@
                 </div>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="settingsVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="settingsVersion">插件版本 0.3.8 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.3.7 · 用户数据治理版</p></div>
+                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.3.8 · 用户数据治理版</p></div>
               </div>
               <div class="hg-modal-body" style="padding:0">
                 <p><strong>范围</strong>：所有统计、预览与文件操作严格限定在机主数据目录 <code>/home/机主ID/pool0/data/</code> 及其子目录，系统目录一律排除。</p>
@@ -256,7 +261,7 @@
                 <p><strong>缩略图与预览</strong>：图片和视频缩略图按需由 ffmpeg 生成并缓存；点击缩略图可在弹窗中预览图片或视频。在「插件配置」中可开启或关闭「预览硬解」，开启后由 NAS VPU 将不易播放的视频转为 H.264 代理，并缓存复用。</p>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.3.8 · 存储与重复文件治理</footer>
           </section>
         </main>
       </div>
@@ -388,6 +393,6 @@
     </div>
     </div>
   </div>
-  <script src="app.js?v=0.3.7" defer></script>
+  <script src="app.js?v=0.3.8" defer></script>
 </body>
 </html>
