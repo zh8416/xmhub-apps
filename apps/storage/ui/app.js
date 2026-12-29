@@ -366,10 +366,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       next.classList.add('is-active');
       fitStage();
       updateProgress();
-      if (streamingFull) hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
-        '；关闭弹窗将立即停止播放。';
-      else hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
-        '；加载完成自动续播，关闭弹窗将立即停止播放。';
+      hint.textContent = modeLabel;
       if (autoplay) safePlay(true);
     };
     const onReady = () => finish(true);
@@ -395,7 +392,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     if (videoPlayer !== p) return;
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(target / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
-    hint.textContent = modeLabel + ' · 正在定位到 ' + fmtDuration(target) + '…';
+    hint.textContent = modeLabel;
     applySource(segmentUrl(target, duration), target, autoplay, false);
   }
   slots.forEach(slot => {
@@ -485,15 +482,14 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     }
   });
   if (small) {
-    hint.textContent = modeLabel + ' · 正在加载视频…';
+    hint.textContent = modeLabel;
     fetch(src, { credentials: 'include', cache: 'no-store' })
       .then(resp => { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.blob(); })
       .then(blob => {
         if (token !== previewToken || videoPlayer !== p) return;
         applyBlob(blob, 0, true);
         updateProgress();
-        hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
-          '；关闭弹窗将立即停止播放。';
+        hint.textContent = modeLabel;
       })
       .catch(exc => {
         if (token !== previewToken || videoPlayer !== p) return;
@@ -501,8 +497,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       });
   } else {
     loadSegment(0, true, 10);
-    hint.textContent = modeLabel + ' · ' + (reason || '快速起播，随后自动续播长片段') +
-      '；关闭弹窗将立即停止播放。';
+    hint.textContent = modeLabel;
   }
 }
 function pollPreview(plan, rel, sizeBytes, token) {
@@ -513,8 +508,7 @@ function pollPreview(plan, rel, sizeBytes, token) {
     catch (_) { return; }
     if (token !== previewToken) return;
     if (res.action === 'transcoding') {
-      byId('previewHint').textContent = '正在生成 NAS 代理（' + (res.progress || 0) +
-        '%）· 当前先播放原片；关闭弹窗将停止转码。';
+      byId('previewHint').textContent = 'NAS 代理生成中 ' + (res.progress || 0) + '%';
       previewPollTimer = timer(poll, 1500);
     } else if (res.action === 'proxy') {
       if (videoPlayer && res.duration) {
@@ -523,9 +517,9 @@ function pollPreview(plan, rel, sizeBytes, token) {
           (videoPlayer.slots[videoPlayer.active].currentTime || 0)) +
           ' / ' + fmtDuration(videoPlayer.total);
       }
-      byId('previewHint').textContent = 'NAS 代理已就绪 · 点「切换 / 重试」可切换为低码率代理，当前继续播放原片。';
+      byId('previewHint').textContent = 'NAS 代理已就绪';
     } else {
-      byId('previewHint').textContent = (res.reason || '原片直出') + ' · 当前继续播放原片。';
+      byId('previewHint').textContent = res.reason || '原片直出';
     }
   };
   previewPollTimer = timer(poll, 1500);
@@ -542,7 +536,7 @@ async function renderPreview() {
   const mediaUrl = apiAsset('media?path=' + encodeURIComponent(rel));
   if (item.isImage) {
     body.innerHTML = '<img class="st-player" src="' + esc(mediaUrl) + '" alt="" />';
-    byId('previewHint').textContent = '原图预览：' + rel;
+    byId('previewHint').textContent = '原图预览';
     byId('previewQuality').disabled = true;
   } else if (item.isVideo) {
     byId('previewQuality').disabled = false;
@@ -559,8 +553,7 @@ async function renderPreview() {
       playVideoSource(mediaUrl, sizeBytes, '原片直出（代理生成中）',
         plan.reason || '正在生成 NAS 代理，先播放原片', token,
         { duration: plan.duration, path: rel });
-      byId('previewHint').textContent = '正在生成 NAS 代理（' + (plan.progress || 0) +
-        '%）· 当前先播放原片；关闭弹窗将停止转码。';
+      byId('previewHint').textContent = 'NAS 代理生成中 ' + (plan.progress || 0) + '%';
       pollPreview(plan, rel, sizeBytes, token);
     } else if (plan.action === 'proxy') {
       playVideoSource(apiAsset('proxy?key=' + encodeURIComponent(plan.key)),

@@ -9,7 +9,7 @@
 ```text
 apps/
 ├── iscsi/      iSCSI 存储（版本 1.0.16）
-├── storage/    存储与重复文件治理（版本 0.4.3）
+├── storage/    存储与重复文件治理（版本 0.4.4）
 ├── events/     事件通知中心(测试)（版本 0.2.6）
 ├── usbbackup/  USB备份（版本 1.0.10）
 └── nasbackup/  多版本备份（版本 0.2.0）
