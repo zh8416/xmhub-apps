@@ -1,8 +1,8 @@
-# iSCSI 存储（xmhub-iscsi）
+# iSCSI 存储（xmhub-apps/iscsi）
 
 面向 [Xiaomi NAS Plugin Hub](https://github.com/zhao0349/xiaomi-nas-plugin-hub) 的独立扩展，把小米智能存储 RP05 变成标准 iSCSI Target，供 Windows / 群晖 / 飞牛等 iSCSI Initiator 挂载为本地磁盘。
 
-由 `zh8416/xiaomi-nas-plugin` 的 `plugins/iscsi` 移植而来，遵循 Hub 独立扩展契约（bundle-v1 / `.mihub` / ECDSA P-256 独立软件源）。
+遵循 Hub 独立扩展契约（bundle-v1 / `.mihub` / ECDSA P-256 独立软件源），与其他插件统一收录在 `zh8416/xmhub-apps` 仓库，由原 `zh8416/xmhub-iscsi` 迁入。
 
 ## 功能
 
@@ -17,9 +17,9 @@
 
 ## 安装前提
 
-1. 设备已安装 Xiaomi NAS Plugin Hub `v1.3.4` 及以上（推荐 `v1.6.0`），并已获取 root SSH。
-2. 在 Hub 右上角「自定义安装」开启开发者模式并通过 root SSH 批准；在「自定义源」添加本仓库 `catalog` 分支的 `catalog.json`，核对 ECDSA P-256 公钥指纹后信任并添加。
-3. 首次安装也可先在开发者模式下手动上传未签名 `.mihub` 开发包试装。
+1. 设备已安装 Xiaomi NAS Plugin Hub `v1.3.4` 及以上（实机验证 `1.6.1`），并已获取 root SSH。
+2. 在 Hub 右上角「自定义安装」开启开发者模式并通过 root SSH 批准；在「自定义源」添加统一软件源 `https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json`，核对 ECDSA P-256 公钥指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` 后信任并添加（sourceId `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45`）。
+3. 开发调试时也可在开发者模式下手动上传未签名 `.mihub` 开发包试装。
 
 ## 目录布局
 
@@ -46,13 +46,13 @@ systemctl daemon-reload
 ## 本地开发与发布
 
 ```sh
-python download_plugin_sdk.py 1.6.0 --output xmhub-plugin.pyz
+python download_plugin_sdk.py 1.6.1 --output xmhub-plugin.pyz
 python xmhub-plugin.pyz check .
 python xmhub-plugin.pyz dev . --port 8000
 python xmhub-plugin.pyz pack . --unsigned --out ./dist
 ```
 
-正式发布：在仓库外生成 ECDSA P-256 密钥，将私钥写入 GitHub Actions Secret `PLUGIN_SOURCE_SIGNING_KEY`，在 `main` 分支触发 `.github/workflows/release.yml`；工作流使用固定提交的 Hub SDK 执行 `publish`，自动打包签名、发布 `plugin-iscsi-v<版本>` Release 并更新 `catalog` 分支。
+正式发布：统一签名私钥仅存于 GitHub Actions Secret `PLUGIN_SOURCE_SIGNING_KEY`，触发仓库的 `.github/workflows/release.yml`（如 `-f apps=iscsi`）；工作流调用 `scripts/publish_apps.py` 与固定提交的 Hub SDK，自动打包签名、发布 `plugin-iscsi-v<版本>` Release 并更新 `catalog` 分支。
 
 ## 许可
 
