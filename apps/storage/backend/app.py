@@ -144,9 +144,12 @@ def _dispatch(action, owner, data):
     if action == 'set_settings':
         return {'ok': True, **engine.save_settings(owner, data.get('previewHwDecode'))}
     if action == 'preview_plan':
-        return engine.preview_plan(owner, str(data.get('path') or ''))
+        return engine.preview_plan(owner, str(data.get('path') or ''),
+                                   str(data.get('quality') or ''))
     if action == 'preview_progress':
         return engine.preview_progress(owner, str(data.get('key') or ''))
+    if action == 'cancel_preview':
+        return {'ok': True, 'cancelled': engine.cancel_active_transcode()}
     if action == 'get_scope':
         return {'ok': True, 'roots': engine.read_scope(owner),
                 'default': engine.default_root(owner),

@@ -12,6 +12,8 @@ let toastTimer = null, busy = false, scanData = null, trashData = null;
 let previewItems = [], previewIndex = 0, confirmCallback = null, copyPathText = '';
 let previewBlobUrl = '', pathDeleteRel = '', scopeOptions = [], activeScopeRow = null;
 let previewToken = 0, previewPollTimer = null, dirPath = '';
+let previewQuality = '720p';
+try { previewQuality = localStorage.getItem('st-preview-quality') || '720p'; } catch (_) {}
 
 function detectChannel() {
   const path = (window.location && window.location.pathname) || '';
@@ -218,6 +220,7 @@ function stopMedia() {
 function closePreview() {
   stopMedia();
   byId('previewModal').hidden = true;
+  api('cancel_preview', {}).catch(() => {});
 }
 function openPreview(items, index) {
   stopMedia();
@@ -261,18 +264,16 @@ function pollPreview(plan, rel, sizeBytes, token) {
     catch (_) { return; }
     if (token !== previewToken) return;
     if (res.action === 'transcoding') {
-      byId('previewHint').textContent = 'NAS 硬解代理 · ' + (res.reason || '正在转码') +
-        '（' + (res.progress || 0) + '%）';
-      previewPollTimer = timer(poll, 1200);
+      byId('previewHint').textContent = '正在生成 NAS 代理（' + (res.progress || 0) +
+        '%）· 当前先播放原片；关闭弹窗将停止转码。';
+      previewPollTimer = timer(poll, 1500);
     } else if (res.action === 'proxy') {
-      await playVideoSource(apiAsset('proxy?key=' + encodeURIComponent(res.key)),
-        res.proxySize || 0, 'NAS 硬解代理', res.reason || '', token);
+      byId('previewHint').textContent = 'NAS 代理已就绪 · 点「切换 / 重试」可切换为低码率代理，当前继续播放原片。';
     } else {
-      await playVideoSource(apiAsset('media?path=' + encodeURIComponent(rel)),
-        sizeBytes, '原片直出（客户端解码）', res.reason || '', token);
+      byId('previewHint').textContent = (res.reason || '原片直出') + ' · 当前继续播放原片。';
     }
   };
-  previewPollTimer = timer(poll, plan.action === 'busy' ? 2500 : 1200);
+  previewPollTimer = timer(poll, 1500);
 }
 async function renderPreview() {
   const item = previewItems[previewIndex];
@@ -280,36 +281,41 @@ async function renderPreview() {
   stopMedia();
   const token = previewToken;
   byId('previewTitle').textContent = item.name || item.displayPath || '预览';
+  byId('previewQuality').value = previewQuality;
   const body = byId('previewBody');
   const rel = item.displayPath || (item.trashName ? '.xmhub-trash/' + item.trashName : '');
   const mediaUrl = apiAsset('media?path=' + encodeURIComponent(rel));
   if (item.isImage) {
     body.innerHTML = '<img class="st-player" src="' + esc(mediaUrl) + '" alt="" />';
     byId('previewHint').textContent = '原图预览：' + rel;
+    byId('previewQuality').disabled = true;
   } else if (item.isVideo) {
+    byId('previewQuality').disabled = false;
     const sizeBytes = Number(item.sizeBytes || item.size || 0);
     let plan;
-    try { plan = await api('preview_plan', { path: rel }); }
+    try { plan = await api('preview_plan', { path: rel, quality: previewQuality }); }
     catch (exc) {
       if (token !== previewToken) return;
       byId('previewHint').textContent = '无法获取预览方案：' + (exc.message || exc);
       return;
     }
     if (token !== previewToken) return;
-    if (plan.action === 'transcoding' || plan.action === 'busy') {
-      byId('previewBody').innerHTML = '<p class="hg-field-hint">' +
-        esc(plan.reason || '正在准备视频…') + '</p>';
-      byId('previewHint').textContent = 'NAS 硬解代理 · ' + (plan.reason || '') +
-        (plan.action === 'transcoding' ? '（' + (plan.progress || 0) + '%）' : '');
+    if (plan.action === 'transcoding') {
+      await playVideoSource(mediaUrl, sizeBytes, '原片直出（代理生成中）',
+        plan.reason || '正在生成 NAS 代理，先播放原片', token);
+      byId('previewHint').textContent = '正在生成 NAS 代理（' + (plan.progress || 0) +
+        '%）· 当前先播放原片；关闭弹窗将停止转码。';
       pollPreview(plan, rel, sizeBytes, token);
     } else if (plan.action === 'proxy') {
       await playVideoSource(apiAsset('proxy?key=' + encodeURIComponent(plan.key)),
-        plan.proxySize || 0, 'NAS 硬解代理', plan.reason || '', token);
+        plan.proxySize || 0, 'NAS 代理（' + (plan.qualityLabel || previewQuality) + '）',
+        plan.reason || '', token);
     } else {
       await playVideoSource(mediaUrl, sizeBytes, '原片直出（客户端解码）',
         plan.reason || '', token);
     }
   } else {
+    byId('previewQuality').disabled = true;
     body.innerHTML = '<p class="hg-field-hint">该文件不支持预览。</p>';
     byId('previewHint').textContent = '';
   }
@@ -704,6 +710,12 @@ function bindEvents() {
     });
   });
   byId('btnPreviewClose').addEventListener('click', closePreview);
+  byId('previewQuality').addEventListener('change', ev => {
+    previewQuality = ev.target.value;
+    try { localStorage.setItem('st-preview-quality', previewQuality); } catch (_) {}
+    renderPreview();
+  });
+  byId('btnPreviewRetry').addEventListener('click', () => renderPreview());
   byId('btnPreviewPrev').addEventListener('click', () => { previewIndex = Math.max(0, previewIndex - 1); renderPreview(); });
   byId('btnPreviewNext').addEventListener('click', () => { previewIndex = Math.min(previewItems.length - 1, previewIndex + 1); renderPreview(); });
   byId('btnRestore').addEventListener('click', async () => {

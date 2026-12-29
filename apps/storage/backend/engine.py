@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.3.3'
+VERSION = '0.3.4'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
@@ -34,10 +34,14 @@ THUMB_MAX_FILES = 2000
 THUMB_WIDTH = 240
 PROXY_MAX_FILES = 60
 PROXY_MAX_SIZE = 300 * 1024 * 1024
-PROXY_MAX_DURATION = 1800
-PROXY_TIMEOUT = 900
-PROXY_WIDTH = 1280
-PROXY_BITRATE = '1500k'
+PROXY_MAX_DURATION = 180
+PROXY_TIMEOUT = 180
+QUALITY_PRESETS = {
+    '1080p': {'width': 1920, 'bitrate': '4M', 'label': '1080P · 4M'},
+    '720p': {'width': 1280, 'bitrate': '2M', 'label': '720P · 2M'},
+    '480p': {'width': 854, 'bitrate': '1M', 'label': '480P · 1M'},
+}
+DEFAULT_QUALITY = '720p'
 
 IMAGE_EXTS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif', 'svg', 'tif', 'tiff'}
 VIDEO_EXTS = {'mp4', 'mov', 'mkv', 'avi', 'm4v', 'webm', 'ts', 'm2ts', 'flv', 'wmv', '3gp', 'mpg', 'mpeg'}
@@ -809,6 +813,9 @@ _hw_lock = threading.Lock()
 _hw_cache = None
 _proxy_lock = threading.Lock()
 _proxy_jobs: dict = {}
+_proc_lock = threading.Lock()
+_active_proc = None
+_active_key = ''
 
 
 def hw_decode_available() -> bool:
@@ -910,8 +917,8 @@ def _browser_friendly(info: dict) -> bool:
     return True
 
 
-def _proxy_key(rel: str, stat) -> str:
-    return hashlib.sha1(('%s|%s|%s' % (rel, stat.st_size, int(stat.st_mtime))).encode()).hexdigest()
+def _proxy_key(rel: str, stat, quality: str = DEFAULT_QUALITY) -> str:
+    return hashlib.sha1(('%s|%s|%s|%s' % (rel, stat.st_size, int(stat.st_mtime), quality)).encode()).hexdigest()
 
 
 def _set_job(key: str, **updates):
@@ -935,25 +942,59 @@ def _trim_proxy_cache():
         pass
 
 
-def _run_hw_transcode(full: Path, key: str, info: dict):
-    """两步法：V4L2 M2M 硬解+硬编视频（无音频），再单独封装原音轨。"""
+def _cancel_active() -> bool:
+    """强制终止当前转码子进程并清理临时文件，避免 VPU 长期被占用。"""
+    global _active_proc, _active_key
+    with _proc_lock:
+        proc, key = _active_proc, _active_key
+        _active_proc, _active_key = None, ''
+    if proc is not None:
+        try:
+            if proc.poll() is None:
+                proc.kill()
+                proc.communicate(timeout=5)
+        except Exception:
+            pass
+    if key:
+        with _proxy_lock:
+            _proxy_jobs.pop(key, None)
+        for suffix in ('.video.mp4', '.tmp.mp4'):
+            try:
+                (PROXY_DIR / (key + suffix)).unlink(missing_ok=True)
+            except OSError:
+                pass
+    return bool(key)
+
+
+def cancel_active_transcode() -> bool:
+    cancelled = _cancel_active()
+    if cancelled:
+        log('active proxy transcode cancelled')
+    return cancelled
+
+
+def _run_hw_transcode(full: Path, key: str, info: dict, quality: str):
+    """软解 + V4L2 M2M 硬编 H.264 代理（实测比 V4L2 硬解+硬编快约 1.7 倍），再封装原音轨。"""
+    global _active_proc, _active_key
+    _cancel_active()
     PROXY_DIR.mkdir(parents=True, exist_ok=True)
     tmp_video = PROXY_DIR / (key + '.video.mp4')
     tmp_out = PROXY_DIR / (key + '.tmp.mp4')
     out = PROXY_DIR / (key + '.mp4')
-    decoder = {'hevc': 'hevc_v4l2m2m', 'h264': 'h264_v4l2m2m',
-               'vp9': 'vp9_v4l2m2m', 'mpeg4': 'mpeg4_v4l2m2m'}.get(info.get('codec', ''))
+    preset = QUALITY_PRESETS.get(quality, QUALITY_PRESETS[DEFAULT_QUALITY])
     duration = max(1, int(info.get('duration') or 0))
-    cmd = ['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-progress', 'pipe:1', '-nostats']
-    if decoder:
-        cmd += ['-c:v', decoder]
-    cmd += ['-i', str(full), '-an', '-map', '0:v:0',
-            '-vf', 'scale=min(%d\\,iw):-2' % PROXY_WIDTH,
-            '-c:v', 'h264_v4l2m2m', '-b:v', PROXY_BITRATE, '-pix_fmt', 'yuv420p',
-            '-t', str(PROXY_MAX_DURATION), str(tmp_video)]
+    target = min(PROXY_MAX_DURATION, duration)
+    cmd = ['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-progress', 'pipe:1', '-nostats',
+           '-i', str(full), '-an', '-map', '0:v:0',
+           '-vf', 'scale=min(%d\\,iw):-2' % preset['width'],
+           '-c:v', 'h264_v4l2m2m', '-b:v', preset['bitrate'], '-pix_fmt', 'yuv420p',
+           '-t', str(PROXY_MAX_DURATION), str(tmp_video)]
+    proc = None
     try:
         proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                                 text=True, encoding='utf-8', errors='replace')
+        with _proc_lock:
+            _active_proc, _active_key = proc, key
         started = time.time()
         while True:
             line = proc.stdout.readline()
@@ -964,7 +1005,7 @@ def _run_hw_transcode(full: Path, key: str, info: dict):
                 try:
                     # ffmpeg 6 的 out_time_ms 实际单位为微秒
                     micros = int(line.split('=', 1)[1])
-                    pct = min(95, int(micros / (duration * 1000000) * 95))
+                    pct = min(95, int(micros / (target * 1000000) * 95))
                     _set_job(key, progress=pct)
                 except (ValueError, ZeroDivisionError):
                     pass
@@ -992,21 +1033,35 @@ def _run_hw_transcode(full: Path, key: str, info: dict):
         _trim_proxy_cache()
         _set_job(key, status='done', progress=100)
     except Exception as exc:
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.kill()
+                proc.communicate(timeout=5)
+            except Exception:
+                pass
         tmp_video.unlink(missing_ok=True)
         tmp_out.unlink(missing_ok=True)
         log('proxy transcode failed %s: %s' % (key, exc))
         _set_job(key, status='error', error=str(exc)[:200])
+    finally:
+        with _proc_lock:
+            if _active_proc is proc:
+                _active_proc, _active_key = None, ''
 
 
-def preview_plan(owner: str, value: str) -> dict:
-    """返回视频预览方案：direct 原片 / proxy 硬解代理 / transcoding 转码中 / busy 排队。"""
+def preview_plan(owner: str, value: str, quality: str = '') -> dict:
+    """返回视频预览方案：direct 原片 / proxy 代理 / transcoding 转码中。"""
     full, rel = resolve_user_path(owner, value)
     if not full.is_file():
         raise ValueError('文件不存在')
     settings = read_settings(owner)
+    raw_q = str(quality or DEFAULT_QUALITY).lower()
+    q = raw_q if raw_q in QUALITY_PRESETS else DEFAULT_QUALITY
+    preset = QUALITY_PRESETS[q]
     base = {'ok': True, 'action': 'direct', 'reason': '', 'key': '', 'progress': 0,
+            'quality': raw_q, 'qualityLabel': preset['label'],
             'hwDecode': settings['previewHwDecode'], 'hwAvailable': settings['hwDecodeAvailable']}
-    if file_kind(full.name) != 'video':
+    if file_kind(full.name) != 'video' or raw_q == 'direct':
         return base
     if not settings['previewHwDecode']:
         return {**base, 'reason': '预览硬解已关闭，原片直出'}
@@ -1015,36 +1070,40 @@ def preview_plan(owner: str, value: str) -> dict:
     stat = full.stat()
     if stat.st_size > PROXY_MAX_SIZE:
         return {**base, 'reason': '文件超过 300 MB，为避免长时间转码使用原片直出'}
-    key = _proxy_key(rel, stat)
+    key = _proxy_key(rel, stat, q)
     out = PROXY_DIR / (key + '.mp4')
     if out.is_file() and out.stat().st_size > 1024:
         return {**base, 'action': 'proxy', 'key': key,
-                'proxySize': out.stat().st_size, 'reason': 'NAS 硬解代理已缓存'}
+                'proxySize': out.stat().st_size, 'reason': 'NAS 代理已缓存'}
     info = probe_video(full)
     if not info.get('codec'):
         return {**base, 'reason': '无法读取视频编码，原片直出'}
     if 0 < info.get('duration', 0) > PROXY_MAX_DURATION:
-        return {**base, 'reason': '视频超过 30 分钟，原片直出'}
-    if _browser_friendly(info):
+        return {**base, 'reason': '视频超过 3 分钟，原片直出'}
+    if _browser_friendly(info) and q == DEFAULT_QUALITY:
         return {**base, 'reason': '原片已是浏览器兼容 H.264，无需转码'}
     with _proxy_lock:
         running = [k for k, job in _proxy_jobs.items()
                    if job['status'] == 'running' and time.time() - job['started'] < PROXY_TIMEOUT + 60]
-        if running and running[0] != key:
-            return {**base, 'action': 'busy', 'key': key,
-                    'reason': '正在处理其他视频转码，请稍候重试'}
+        other = next((k for k in running if k != key), None)
+    if other:
+        cancel_active_transcode()
+        with _proxy_lock:
+            _proxy_jobs.pop(other, None)
+    with _proxy_lock:
         job = _proxy_jobs.get(key)
         if job and job['status'] == 'done' and out.is_file():
             return {**base, 'action': 'proxy', 'key': key,
-                    'proxySize': out.stat().st_size, 'reason': 'NAS 硬解代理已缓存'}
+                    'proxySize': out.stat().st_size, 'reason': 'NAS 代理已缓存'}
         if not job or job['status'] != 'running':
             _proxy_jobs[key] = {'status': 'running', 'progress': 0,
                                 'error': '', 'started': time.time()}
-            threading.Thread(target=_run_hw_transcode, args=(full, key, info), daemon=True).start()
+            threading.Thread(target=_run_hw_transcode,
+                             args=(full, key, info, q), daemon=True).start()
             return {**base, 'action': 'transcoding', 'key': key, 'progress': 0,
-                    'reason': '正在使用 NAS 硬件解码生成 H.264 代理…'}
+                    'reason': '正在生成 %s 代理，先播放原片…' % preset['label']}
         return {**base, 'action': 'transcoding', 'key': key, 'progress': job['progress'],
-                'reason': '正在使用 NAS 硬件解码生成 H.264 代理…'}
+                'reason': '正在生成 %s 代理，先播放原片…' % preset['label']}
 
 
 def preview_progress(owner: str, key: str) -> dict:
@@ -1058,11 +1117,11 @@ def preview_progress(owner: str, key: str) -> dict:
                 'reason': '转码失败：' + str(job.get('error') or '未知原因')}
     if out.is_file() and out.stat().st_size > 1024:
         return {'ok': True, 'action': 'proxy', 'key': key, 'progress': 100,
-                'proxySize': out.stat().st_size, 'reason': 'NAS 硬解代理已就绪'}
+                'proxySize': out.stat().st_size, 'reason': 'NAS 代理已就绪'}
     if job.get('status') == 'running':
         return {'ok': True, 'action': 'transcoding', 'key': key,
                 'progress': int(job.get('progress') or 0),
-                'reason': '正在使用 NAS 硬件解码生成 H.264 代理…'}
+                'reason': '正在生成 NAS 代理…'}
     return {'ok': True, 'action': 'direct', 'progress': 0,
             'reason': '转码未完成，原片直出'}
 
