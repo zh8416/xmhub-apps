@@ -1,6 +1,6 @@
 # xmhub-apps
 
-小米 NAS Plugin Hub 多应用仓库。每个 mihub 应用独立放在 `apps/<应用ID>/` 下，保留各自的 `plugin.json`、`backend/`、`ui/`、签名与发布配置，便于统一维护与持续扩展。
+面向 Xiaomi NAS Plugin Hub 的多应用仓库,每个 mihub 应用独立放在 `apps/<应用ID>/` 下，保留各自的 `plugin.json`、`backend/`、`ui/`、签名与发布配置，便于统一维护与持续扩展。
 
 ## 目录结构
 
