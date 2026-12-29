@@ -68,7 +68,7 @@ def _serve_thumb(environ, start_response, owner):
     return _bytes(start_response, '200 OK', mime, body)
 
 
-def _serve_file(start_response, full, mime, spec):
+def _serve_file(start_response, full, mime, spec, extra_headers=None):
     size = full.stat().st_size
     start, end = 0, size - 1
     status = '200 OK'
@@ -91,6 +91,7 @@ def _serve_file(start_response, full, mime, spec):
                     ('Content-Length', str(end - start + 1))]
     else:
         headers += [('Content-Length', str(size))]
+    headers += list(extra_headers or [])
     start_response(status, headers)
 
     def chunks():
@@ -125,6 +126,24 @@ def _serve_proxy(environ, start_response, owner):
         return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
     spec = (qs.get('range') or [''])[0] or environ.get('HTTP_RANGE', '')
     return _serve_file(start_response, full, 'video/mp4', spec)
+
+
+def _serve_segment(environ, start_response, owner):
+    qs = urllib.parse.parse_qs(environ.get('QUERY_STRING', ''))
+    try:
+        start = float((qs.get('start') or ['0'])[0])
+    except ValueError:
+        start = 0.0
+    try:
+        duration = float((qs.get('duration') or [''])[0] or 0)
+    except ValueError:
+        duration = 0
+    full, _ = engine.video_segment(
+        owner, (qs.get('path') or [''])[0], start,
+        (qs.get('key') or [''])[0], duration)
+    info = engine.probe_video(full)
+    extra = [('X-Video-Duration', str(info.get('duration') or 0))]
+    return _serve_file(start_response, full, 'video/mp4', '', extra_headers=extra)
 
 
 def _dispatch(action, owner, data):
@@ -227,6 +246,11 @@ def application(environ, start_response):
         if action == 'proxy':
             try:
                 return _serve_proxy(environ, start_response, owner)
+            except (ValueError, OSError) as exc:
+                return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
+        if action == 'segment':
+            try:
+                return _serve_segment(environ, start_response, owner)
             except (ValueError, OSError) as exc:
                 return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
         if action not in {'status', 'get_settings', 'get_scope', 'browse_dir', 'get_filetypes',

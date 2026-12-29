@@ -19,11 +19,14 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.3.4'
+VERSION = '0.3.5'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
 PROXY_DIR = STATE / 'proxy'
+SEGMENT_DIR = STATE / 'segments'
+SEGMENT_MAX_FILES = 40
+SEGMENT_SECONDS = 60
 DUP_DB = Path('/nas/sys/dupcheck/dupcache.db')
 FINDEX_DIR = Path('/nas/sys/findex')
 TRASH_DIR = Path('/nas/sys/system/data/trash')
@@ -1060,6 +1063,7 @@ def preview_plan(owner: str, value: str, quality: str = '') -> dict:
     preset = QUALITY_PRESETS[q]
     base = {'ok': True, 'action': 'direct', 'reason': '', 'key': '', 'progress': 0,
             'quality': raw_q, 'qualityLabel': preset['label'],
+            'duration': round(float(probe_video(full).get('duration') or 0), 2),
             'hwDecode': settings['previewHwDecode'], 'hwAvailable': settings['hwDecodeAvailable']}
     if file_kind(full.name) != 'video' or raw_q == 'direct':
         return base
@@ -1074,7 +1078,9 @@ def preview_plan(owner: str, value: str, quality: str = '') -> dict:
     out = PROXY_DIR / (key + '.mp4')
     if out.is_file() and out.stat().st_size > 1024:
         return {**base, 'action': 'proxy', 'key': key,
-                'proxySize': out.stat().st_size, 'reason': 'NAS 代理已缓存'}
+                'proxySize': out.stat().st_size,
+                'duration': round(float(probe_video(out).get('duration') or base['duration']), 2),
+                'reason': 'NAS 代理已缓存'}
     info = probe_video(full)
     if not info.get('codec'):
         return {**base, 'reason': '无法读取视频编码，原片直出'}
@@ -1094,7 +1100,9 @@ def preview_plan(owner: str, value: str, quality: str = '') -> dict:
         job = _proxy_jobs.get(key)
         if job and job['status'] == 'done' and out.is_file():
             return {**base, 'action': 'proxy', 'key': key,
-                    'proxySize': out.stat().st_size, 'reason': 'NAS 代理已缓存'}
+                    'proxySize': out.stat().st_size,
+                    'duration': round(float(probe_video(out).get('duration') or base['duration']), 2),
+                    'reason': 'NAS 代理已缓存'}
         if not job or job['status'] != 'running':
             _proxy_jobs[key] = {'status': 'running', 'progress': 0,
                                 'error': '', 'started': time.time()}
@@ -1117,7 +1125,9 @@ def preview_progress(owner: str, key: str) -> dict:
                 'reason': '转码失败：' + str(job.get('error') or '未知原因')}
     if out.is_file() and out.stat().st_size > 1024:
         return {'ok': True, 'action': 'proxy', 'key': key, 'progress': 100,
-                'proxySize': out.stat().st_size, 'reason': 'NAS 代理已就绪'}
+                'proxySize': out.stat().st_size,
+                'duration': round(float(probe_video(out).get('duration') or 0), 2),
+                'reason': 'NAS 代理已就绪'}
     if job.get('status') == 'running':
         return {'ok': True, 'action': 'transcoding', 'key': key,
                 'progress': int(job.get('progress') or 0),
@@ -1133,6 +1143,71 @@ def proxy_path(key: str) -> Path:
     if not out.is_file():
         raise ValueError('代理文件不存在')
     return out
+
+
+def _trim_segment_cache():
+    try:
+        files = sorted(SEGMENT_DIR.glob('*.mp4'), key=lambda p: p.stat().st_mtime)
+        for path in files[:max(0, len(files) - SEGMENT_MAX_FILES)]:
+            path.unlink(missing_ok=True)
+    except OSError:
+        pass
+
+
+def video_segment(owner: str, path: str = '', start: float = 0, key: str = '',
+                  duration: float = 0) -> tuple:
+    """生成可独立播放的 MP4 片段，绕开 Hub 网关剥离 Range 头导致的拖动失效。
+
+    通过 -ss 快速定位并以 +faststart 把 moov 放到片段头部，浏览器拿到完整小片段即可自由播放。
+    """
+    if not USER_RE.fullmatch(owner or ''):
+        raise ValueError('无法确认机主身份')
+    if key:
+        full = proxy_path(key)
+        rel = 'proxy:' + key
+    else:
+        full, rel = resolve_user_path(owner, path)
+    if not full.is_file():
+        raise ValueError('视频文件不存在')
+    try:
+        start = max(0.0, min(float(start or 0), 86400.0))
+        seg_len = float(duration or 0)
+    except (TypeError, ValueError):
+        raise ValueError('时间参数无效')
+    SEGMENT_DIR.mkdir(parents=True, exist_ok=True)
+    st = full.stat()
+    if seg_len <= 0:
+        info = probe_video(full)
+        media_duration = float(info.get('duration') or 0)
+        bitrate = (st.st_size / media_duration) if media_duration > 0 else 0
+        seg_len = SEGMENT_SECONDS
+        if bitrate > 0:
+            seg_len = max(5.0, min(SEGMENT_SECONDS, (12 * 1024 * 1024) / bitrate))
+        seg_len = round(seg_len, 1)
+    else:
+        seg_len = max(5.0, min(seg_len, 180.0))
+    cache_key = hashlib.sha1(('%s|%s|%s|%s|%s' % (
+        rel, st.st_size, int(st.st_mtime), round(start, 1), seg_len)).encode()).hexdigest()
+    out = SEGMENT_DIR / (cache_key + '.mp4')
+    if not (out.is_file() and out.stat().st_size > 1024):
+        tmp = SEGMENT_DIR / (cache_key + '.tmp.mp4')
+        cmd = ['ffmpeg', '-nostdin', '-y', '-loglevel', 'error',
+               '-ss', '%.2f' % start, '-i', str(full), '-t', '%.2f' % seg_len,
+               '-c', 'copy', '-movflags', '+faststart', str(tmp)]
+        rc, _, err = run(cmd, timeout=90)
+        if rc != 0 or not tmp.is_file() or tmp.stat().st_size < 1024:
+            tmp.unlink(missing_ok=True)
+            cmd = ['ffmpeg', '-nostdin', '-y', '-loglevel', 'error',
+                   '-ss', '%.2f' % start, '-i', str(full), '-t', '%.2f' % seg_len,
+                   '-c:v', 'libx264', '-preset', 'ultrafast', '-crf', '26',
+                   '-c:a', 'aac', '-movflags', '+faststart', str(tmp)]
+            rc, _, err = run(cmd, timeout=180)
+            if rc != 0 or not tmp.is_file() or tmp.stat().st_size < 1024:
+                tmp.unlink(missing_ok=True)
+                raise ValueError('无法生成视频片段：' + (err or '')[-200:])
+        os.replace(tmp, out)
+        _trim_segment_cache()
+    return out, st
 
 
 def trash_summary(owner: str) -> dict:
