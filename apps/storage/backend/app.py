@@ -68,14 +68,8 @@ def _serve_thumb(environ, start_response, owner):
     return _bytes(start_response, '200 OK', mime, body)
 
 
-def _serve_media(environ, start_response, owner):
-    qs = urllib.parse.parse_qs(environ.get('QUERY_STRING', ''))
-    path = (qs.get('path') or [''])[0]
-    full, _ = engine.resolve_user_path(owner, path)
-    if not full.is_file():
-        return _respond(start_response, '404 Not Found', {'ok': False, 'error': '文件不存在'})
+def _serve_file(start_response, full, mime, spec):
     size = full.stat().st_size
-    spec = (qs.get('range') or [''])[0] or environ.get('HTTP_RANGE', '')
     start, end = 0, size - 1
     status = '200 OK'
     if spec.startswith('bytes='):
@@ -88,7 +82,7 @@ def _serve_media(environ, start_response, owner):
                 end = min(int(e), size - 1)
             if 0 <= start <= end < size:
                 status = '206 Partial Content'
-    headers = [('Content-Type', engine.mime_of(full.name)),
+    headers = [('Content-Type', mime),
                ('Accept-Ranges', 'bytes'),
                ('Cache-Control', 'private, max-age=3600'),
                ('X-Content-Type-Options', 'nosniff')]
@@ -112,6 +106,27 @@ def _serve_media(environ, start_response, owner):
     return chunks()
 
 
+def _serve_media(environ, start_response, owner):
+    qs = urllib.parse.parse_qs(environ.get('QUERY_STRING', ''))
+    path = (qs.get('path') or [''])[0]
+    full, _ = engine.resolve_user_path(owner, path)
+    if not full.is_file():
+        return _respond(start_response, '404 Not Found', {'ok': False, 'error': '文件不存在'})
+    spec = (qs.get('range') or [''])[0] or environ.get('HTTP_RANGE', '')
+    return _serve_file(start_response, full, engine.mime_of(full.name), spec)
+
+
+def _serve_proxy(environ, start_response, owner):
+    qs = urllib.parse.parse_qs(environ.get('QUERY_STRING', ''))
+    key = (qs.get('key') or [''])[0]
+    try:
+        full = engine.proxy_path(key)
+    except ValueError as exc:
+        return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
+    spec = (qs.get('range') or [''])[0] or environ.get('HTTP_RANGE', '')
+    return _serve_file(start_response, full, 'video/mp4', spec)
+
+
 def _dispatch(action, owner, data):
     if action == 'status':
         return {'ok': True, 'version': engine.VERSION,
@@ -123,11 +138,22 @@ def _dispatch(action, owner, data):
                     'trash': engine.TRASH_DIR.is_dir(),
                     'thumb': True,
                     'recycle': True,
+                    'hwDecode': engine.hw_decode_available(),
                 }}
+    if action == 'get_settings':
+        return {'ok': True, **engine.read_settings(owner)}
+    if action == 'set_settings':
+        return {'ok': True, **engine.save_settings(owner, data.get('previewHwDecode'))}
+    if action == 'preview_plan':
+        return engine.preview_plan(owner, str(data.get('path') or ''))
+    if action == 'preview_progress':
+        return engine.preview_progress(owner, str(data.get('key') or ''))
     if action == 'get_scope':
         return {'ok': True, 'roots': engine.read_scope(owner),
                 'default': engine.default_root(owner),
                 'options': engine.scope_options(owner)}
+    if action == 'browse_dir':
+        return engine.browse_dir(owner, str(data.get('path') or ''))
     if action == 'set_scope':
         return engine.save_scope(owner, data.get('subdirs') or [])
     if action == 'get_filetypes':
@@ -198,8 +224,13 @@ def application(environ, start_response):
                 return _serve_media(environ, start_response, owner)
             except (ValueError, OSError) as exc:
                 return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
-        if action not in {'status', 'get_scope', 'get_filetypes', 'scan', 'duplicates',
-                          'largest', 'trash', 'smart', 'operations'}:
+        if action == 'proxy':
+            try:
+                return _serve_proxy(environ, start_response, owner)
+            except (ValueError, OSError) as exc:
+                return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
+        if action not in {'status', 'get_settings', 'get_scope', 'browse_dir', 'get_filetypes',
+                          'scan', 'duplicates', 'largest', 'trash', 'smart', 'operations'}:
             return _respond(start_response, '405 Method Not Allowed', {'ok': False, 'error': 'Use POST'})
         data = {}
     elif method == 'POST':

@@ -15,13 +15,15 @@ import os
 import re
 import sqlite3
 import subprocess
+import threading
 import time
 from pathlib import Path
 
-VERSION = '0.3.0'
+VERSION = '0.3.1'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
+PROXY_DIR = STATE / 'proxy'
 DUP_DB = Path('/nas/sys/dupcheck/dupcache.db')
 FINDEX_DIR = Path('/nas/sys/findex')
 SMART_DB = Path('/etc/nas/smart.db')
@@ -31,6 +33,12 @@ CACHE_TTL = 300
 TRASH_NAME = '.xmhub-trash'
 THUMB_MAX_FILES = 2000
 THUMB_WIDTH = 240
+PROXY_MAX_FILES = 60
+PROXY_MAX_SIZE = 300 * 1024 * 1024
+PROXY_MAX_DURATION = 1800
+PROXY_TIMEOUT = 900
+PROXY_WIDTH = 1280
+PROXY_BITRATE = '1500k'
 
 IMAGE_EXTS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif', 'svg', 'tif', 'tiff'}
 VIDEO_EXTS = {'mp4', 'mov', 'mkv', 'avi', 'm4v', 'webm', 'ts', 'm2ts', 'flv', 'wmv', '3gp', 'mpg', 'mpeg'}
@@ -217,6 +225,45 @@ def read_scope(owner: str) -> list:
         return sorted(set(roots)) or [base]
     except (OSError, ValueError):
         return [base]
+
+
+def browse_dir(owner: str, value: str) -> dict:
+    """逐层列出用户数据目录内真实存在的子文件夹（相对路径，不含隐藏目录与符号链接）。"""
+    if not USER_RE.fullmatch(owner):
+        raise ValueError('无效机主标识')
+    text = str(value or '').strip().lstrip('/')
+    root = Path(default_root(owner)).resolve(strict=False)
+    if text:
+        probe = Path(default_root(owner))
+        for part in [p for p in text.split('/') if p]:
+            probe = probe / part
+            if probe.is_symlink():
+                raise ValueError('符号链接目录不可选')
+        directory, rel = resolve_user_path(owner, text)
+        rel_path = rel.lstrip('/')
+    else:
+        directory, rel_path = root, ''
+    try:
+        if not directory.resolve(strict=False).is_relative_to(root):
+            raise ValueError('只能浏览用户数据目录内的文件夹')
+    except OSError:
+        raise ValueError('路径无效')
+    if not directory.is_dir():
+        raise ValueError('目录不存在')
+    entries = []
+    for child in directory.iterdir():
+        try:
+            name = child.name
+            if child.is_symlink() or not child.is_dir() or name.startswith('.'):
+                continue
+            if '/' in name or '\x00' in name:
+                continue
+            entries.append({'name': name,
+                            'path': (rel_path + '/' if rel_path else '') + name})
+        except OSError:
+            continue
+    entries.sort(key=lambda item: item['name'].lower())
+    return {'ok': True, 'path': rel_path, 'entries': entries}
 
 
 def save_scope(owner: str, subdirs: list) -> dict:
@@ -757,6 +804,277 @@ def thumbnail_bytes(owner: str, value: str) -> tuple[bytes, str]:
             raise ValueError('无法生成缩略图：' + (err or '格式不受支持')[:120])
         _trim_thumb_cache()
     return out.read_bytes(), 'image/jpeg'
+
+
+_hw_lock = threading.Lock()
+_hw_cache = None
+_proxy_lock = threading.Lock()
+_proxy_jobs: dict = {}
+
+
+def hw_decode_available() -> bool:
+    """检测设备是否具备 V4L2 M2M 硬解/硬编能力，结果进程内缓存。"""
+    global _hw_cache
+    if _hw_cache is not None:
+        return _hw_cache
+    with _hw_lock:
+        if _hw_cache is not None:
+            return _hw_cache
+        ok = False
+        try:
+            nodes = list(Path('/dev').glob('video[0-9]*'))
+            rc_d, out_d, _ = run(['ffmpeg', '-nostdin', '-hide_banner', '-decoders'], timeout=12)
+            rc_e, out_e, _ = run(['ffmpeg', '-nostdin', '-hide_banner', '-encoders'], timeout=12)
+            ok = (bool(nodes) and rc_d == 0 and rc_e == 0 and
+                  'h264_v4l2m2m' in out_d and 'h264_v4l2m2m' in out_e)
+        except OSError:
+            ok = False
+        _hw_cache = ok
+        return ok
+
+
+def settings_file(owner: str) -> Path:
+    return STATE / ('settings-%s.json' % owner)
+
+
+def read_settings(owner: str) -> dict:
+    """返回插件配置；默认开启预览硬解。"""
+    enabled = True
+    path = settings_file(owner)
+    if path.is_file():
+        try:
+            raw = json.loads(path.read_text(encoding='utf-8'))
+            if isinstance(raw, dict) and 'previewHwDecode' in raw:
+                enabled = bool(raw['previewHwDecode'])
+        except (OSError, ValueError):
+            pass
+    return {'previewHwDecode': enabled, 'hwDecodeAvailable': hw_decode_available()}
+
+
+def save_settings(owner: str, preview_hw_decode) -> dict:
+    if not USER_RE.fullmatch(owner):
+        raise ValueError('无效机主标识')
+    enabled = bool(preview_hw_decode)
+    STATE.mkdir(parents=True, exist_ok=True)
+    tmp = settings_file(owner).with_suffix('.tmp')
+    tmp.write_text(json.dumps({'previewHwDecode': enabled, 'updatedAt': int(time.time())},
+                              ensure_ascii=False) + '\n', encoding='utf-8')
+    os.replace(tmp, settings_file(owner))
+    return read_settings(owner)
+
+
+def probe_video(full: Path) -> dict:
+    rc, out, _ = run(['ffprobe', '-v', 'error', '-show_entries',
+                      'stream=codec_type,codec_name,profile,pix_fmt,width,height,bit_rate',
+                      '-show_entries', 'format=duration,size', '-of', 'json', str(full)], timeout=15)
+    if rc != 0:
+        return {}
+    try:
+        raw = json.loads(out)
+    except ValueError:
+        return {}
+    streams = raw.get('streams') or []
+    video = next((s for s in streams if s.get('codec_type') == 'video'), {})
+    fmt = raw.get('format') or {}
+
+    def _int(value):
+        try:
+            return int(float(value))
+        except (TypeError, ValueError):
+            return 0
+
+    return {'codec': str(video.get('codec_name') or ''),
+            'profile': str(video.get('profile') or ''),
+            'pixFmt': str(video.get('pix_fmt') or ''),
+            'width': _int(video.get('width')),
+            'height': _int(video.get('height')),
+            'bitRate': _int(video.get('bit_rate') or fmt.get('bit_rate')),
+            'duration': _int(fmt.get('duration')),
+            'size': _int(fmt.get('size'))}
+
+
+def _browser_friendly(info: dict) -> bool:
+    """浏览器通常可硬件解码的 H.264 8bit 1080p 以内温和码率，直接播放原片。"""
+    if info.get('codec') != 'h264':
+        return False
+    if info.get('pixFmt') not in ('', 'yuv420p'):
+        return False
+    profile = (info.get('profile') or '').lower()
+    if 'high 10' in profile or 'high 4' in profile:
+        return False
+    if not any(k in profile for k in ('baseline', 'main', 'high')):
+        return False
+    if info.get('width', 0) > 1920 or info.get('height', 0) > 1080:
+        return False
+    if info.get('bitRate', 0) > 10000000:
+        return False
+    return True
+
+
+def _proxy_key(rel: str, stat) -> str:
+    return hashlib.sha1(('%s|%s|%s' % (rel, stat.st_size, int(stat.st_mtime))).encode()).hexdigest()
+
+
+def _set_job(key: str, **updates):
+    with _proxy_lock:
+        job = _proxy_jobs.get(key)
+        if job is not None:
+            job.update(updates)
+
+
+def _trim_proxy_cache():
+    try:
+        files = sorted(PROXY_DIR.glob('*.mp4'), key=lambda p: p.stat().st_mtime)
+        excess = len(files) - PROXY_MAX_FILES
+        for path in files[:max(0, excess)]:
+            path.unlink(missing_ok=True)
+        with _proxy_lock:
+            for key, job in list(_proxy_jobs.items()):
+                if job.get('status') != 'running':
+                    _proxy_jobs.pop(key, None)
+    except OSError:
+        pass
+
+
+def _run_hw_transcode(full: Path, key: str, info: dict):
+    """两步法：V4L2 M2M 硬解+硬编视频（无音频），再单独封装原音轨。"""
+    PROXY_DIR.mkdir(parents=True, exist_ok=True)
+    tmp_video = PROXY_DIR / (key + '.video.mp4')
+    tmp_out = PROXY_DIR / (key + '.tmp.mp4')
+    out = PROXY_DIR / (key + '.mp4')
+    decoder = {'hevc': 'hevc_v4l2m2m', 'h264': 'h264_v4l2m2m',
+               'vp9': 'vp9_v4l2m2m', 'mpeg4': 'mpeg4_v4l2m2m'}.get(info.get('codec', ''))
+    duration = max(1, int(info.get('duration') or 0))
+    cmd = ['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-progress', 'pipe:1', '-nostats']
+    if decoder:
+        cmd += ['-c:v', decoder]
+    cmd += ['-i', str(full), '-an', '-map', '0:v:0',
+            '-vf', 'scale=min(%d\\,iw):-2' % PROXY_WIDTH,
+            '-c:v', 'h264_v4l2m2m', '-b:v', PROXY_BITRATE, '-pix_fmt', 'yuv420p',
+            '-t', str(PROXY_MAX_DURATION), str(tmp_video)]
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
+                                text=True, encoding='utf-8', errors='replace')
+        started = time.time()
+        while True:
+            line = proc.stdout.readline()
+            if not line:
+                break
+            line = line.strip()
+            if line.startswith('out_time_ms='):
+                try:
+                    # ffmpeg 6 的 out_time_ms 实际单位为微秒
+                    micros = int(line.split('=', 1)[1])
+                    pct = min(95, int(micros / (duration * 1000000) * 95))
+                    _set_job(key, progress=pct)
+                except (ValueError, ZeroDivisionError):
+                    pass
+            elif line == 'progress=end':
+                break
+            if time.time() - started > PROXY_TIMEOUT:
+                proc.kill()
+                raise RuntimeError('转码超时')
+        _, stderr = proc.communicate(timeout=30)
+        if proc.returncode != 0 or not tmp_video.is_file() or tmp_video.stat().st_size < 1024:
+            raise RuntimeError((stderr or '视频硬解转码失败').strip()[:200])
+        _set_job(key, progress=96)
+        mux = ['ffmpeg', '-nostdin', '-y', '-loglevel', 'error',
+               '-i', str(tmp_video), '-i', str(full),
+               '-map', '0:v:0', '-map', '1:a:0?',
+               '-c:v', 'copy', '-c:a', 'aac', '-b:a', '128k',
+               '-shortest', '-movflags', '+faststart', str(tmp_out)]
+        rc, _, err = run(mux, timeout=120)
+        if rc == 0 and tmp_out.is_file() and tmp_out.stat().st_size > 1024:
+            os.replace(tmp_out, out)
+            tmp_video.unlink(missing_ok=True)
+        else:
+            os.replace(tmp_video, out)
+            log('proxy audio mux skipped: ' + (err or 'no audio')[:120])
+        _trim_proxy_cache()
+        _set_job(key, status='done', progress=100)
+    except Exception as exc:
+        tmp_video.unlink(missing_ok=True)
+        tmp_out.unlink(missing_ok=True)
+        log('proxy transcode failed %s: %s' % (key, exc))
+        _set_job(key, status='error', error=str(exc)[:200])
+
+
+def preview_plan(owner: str, value: str) -> dict:
+    """返回视频预览方案：direct 原片 / proxy 硬解代理 / transcoding 转码中 / busy 排队。"""
+    full, rel = resolve_user_path(owner, value)
+    if not full.is_file():
+        raise ValueError('文件不存在')
+    settings = read_settings(owner)
+    base = {'ok': True, 'action': 'direct', 'reason': '', 'key': '', 'progress': 0,
+            'hwDecode': settings['previewHwDecode'], 'hwAvailable': settings['hwDecodeAvailable']}
+    if file_kind(full.name) != 'video':
+        return base
+    if not settings['previewHwDecode']:
+        return {**base, 'reason': '预览硬解已关闭，原片直出'}
+    if not settings['hwDecodeAvailable']:
+        return {**base, 'reason': '设备不支持 V4L2 硬解，原片直出'}
+    stat = full.stat()
+    if stat.st_size > PROXY_MAX_SIZE:
+        return {**base, 'reason': '文件超过 300 MB，为避免长时间转码使用原片直出'}
+    key = _proxy_key(rel, stat)
+    out = PROXY_DIR / (key + '.mp4')
+    if out.is_file() and out.stat().st_size > 1024:
+        return {**base, 'action': 'proxy', 'key': key,
+                'proxySize': out.stat().st_size, 'reason': 'NAS 硬解代理已缓存'}
+    info = probe_video(full)
+    if not info.get('codec'):
+        return {**base, 'reason': '无法读取视频编码，原片直出'}
+    if 0 < info.get('duration', 0) > PROXY_MAX_DURATION:
+        return {**base, 'reason': '视频超过 30 分钟，原片直出'}
+    if _browser_friendly(info):
+        return {**base, 'reason': '原片已是浏览器兼容 H.264，无需转码'}
+    with _proxy_lock:
+        running = [k for k, job in _proxy_jobs.items()
+                   if job['status'] == 'running' and time.time() - job['started'] < PROXY_TIMEOUT + 60]
+        if running and running[0] != key:
+            return {**base, 'action': 'busy', 'key': key,
+                    'reason': '正在处理其他视频转码，请稍候重试'}
+        job = _proxy_jobs.get(key)
+        if job and job['status'] == 'done' and out.is_file():
+            return {**base, 'action': 'proxy', 'key': key,
+                    'proxySize': out.stat().st_size, 'reason': 'NAS 硬解代理已缓存'}
+        if not job or job['status'] != 'running':
+            _proxy_jobs[key] = {'status': 'running', 'progress': 0,
+                                'error': '', 'started': time.time()}
+            threading.Thread(target=_run_hw_transcode, args=(full, key, info), daemon=True).start()
+            return {**base, 'action': 'transcoding', 'key': key, 'progress': 0,
+                    'reason': '正在使用 NAS 硬件解码生成 H.264 代理…'}
+        return {**base, 'action': 'transcoding', 'key': key, 'progress': job['progress'],
+                'reason': '正在使用 NAS 硬件解码生成 H.264 代理…'}
+
+
+def preview_progress(owner: str, key: str) -> dict:
+    if not USER_RE.fullmatch(owner or '') or not re.fullmatch(r'[0-9a-f]{40}', str(key or '')):
+        raise ValueError('无效的转码任务')
+    out = PROXY_DIR / (key + '.mp4')
+    with _proxy_lock:
+        job = dict(_proxy_jobs.get(key) or {})
+    if job.get('status') == 'error':
+        return {'ok': True, 'action': 'direct', 'progress': 0,
+                'reason': '转码失败：' + str(job.get('error') or '未知原因')}
+    if out.is_file() and out.stat().st_size > 1024:
+        return {'ok': True, 'action': 'proxy', 'key': key, 'progress': 100,
+                'proxySize': out.stat().st_size, 'reason': 'NAS 硬解代理已就绪'}
+    if job.get('status') == 'running':
+        return {'ok': True, 'action': 'transcoding', 'key': key,
+                'progress': int(job.get('progress') or 0),
+                'reason': '正在使用 NAS 硬件解码生成 H.264 代理…'}
+    return {'ok': True, 'action': 'direct', 'progress': 0,
+            'reason': '转码未完成，原片直出'}
+
+
+def proxy_path(key: str) -> Path:
+    if not re.fullmatch(r'[0-9a-f]{40}', str(key or '')):
+        raise ValueError('无效的代理标识')
+    out = PROXY_DIR / (key + '.mp4')
+    if not out.is_file():
+        raise ValueError('代理文件不存在')
+    return out
 
 
 def trash_summary(owner: str) -> dict:

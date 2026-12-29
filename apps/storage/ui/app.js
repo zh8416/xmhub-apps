@@ -11,6 +11,7 @@ const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
 let toastTimer = null, busy = false, scanData = null, trashData = null;
 let previewItems = [], previewIndex = 0, confirmCallback = null, copyPathText = '';
 let previewBlobUrl = '', pathDeleteRel = '', scopeOptions = [], activeScopeRow = null;
+let previewToken = 0, previewPollTimer = null, dirPath = '';
 
 function detectChannel() {
   const path = (window.location && window.location.pathname) || '';
@@ -201,6 +202,8 @@ function openConfirm(title, text, callback) {
   byId('confirmModal').hidden = false;
 }
 function stopMedia() {
+  previewToken += 1;
+  if (previewPollTimer) { clearTimer(previewPollTimer); previewPollTimer = null; }
   const body = byId('previewBody');
   const media = body.querySelector('video, audio');
   if (media) {
@@ -223,10 +226,59 @@ function openPreview(items, index) {
   byId('previewModal').hidden = false;
   renderPreview();
 }
+async function playVideoSource(src, sizeBytes, modeLabel, reason, token) {
+  const body = byId('previewBody');
+  const hint = byId('previewHint');
+  const limit = 200 * 1024 * 1024;
+  if (sizeBytes && sizeBytes <= limit) {
+    hint.textContent = modeLabel + ' · 正在加载视频以支持拖动快进…';
+    try {
+      const resp = await fetch(src, { credentials: 'include', cache: 'no-store' });
+      if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const blob = await resp.blob();
+      if (token !== previewToken) return;
+      previewBlobUrl = URL.createObjectURL(blob);
+      body.innerHTML = '<video class="st-player" controls preload="auto" src="' +
+        esc(previewBlobUrl) + '"></video>';
+      hint.textContent = modeLabel + ' · ' + (reason || '已加载完整视频，可自由拖动快进') +
+        '；关闭弹窗将立即停止播放。';
+    } catch (exc) {
+      if (token !== previewToken) return;
+      hint.textContent = '加载失败：' + (exc.message || exc);
+    }
+  } else {
+    body.innerHTML = '<video class="st-player" controls preload="metadata" src="' + esc(src) + '"></video>';
+    hint.textContent = modeLabel + ' · ' + (reason || '') +
+      (sizeBytes ? '文件超过 200 MB，按流式播放；受插件网关限制暂不支持拖动快进，' : '') +
+      '关闭弹窗将立即停止播放。';
+  }
+}
+function pollPreview(plan, rel, sizeBytes, token) {
+  const poll = async () => {
+    if (token !== previewToken) return;
+    let res;
+    try { res = await api('preview_progress', { key: plan.key }); }
+    catch (_) { return; }
+    if (token !== previewToken) return;
+    if (res.action === 'transcoding') {
+      byId('previewHint').textContent = 'NAS 硬解代理 · ' + (res.reason || '正在转码') +
+        '（' + (res.progress || 0) + '%）';
+      previewPollTimer = timer(poll, 1200);
+    } else if (res.action === 'proxy') {
+      await playVideoSource(apiAsset('proxy?key=' + encodeURIComponent(res.key)),
+        res.proxySize || 0, 'NAS 硬解代理', res.reason || '', token);
+    } else {
+      await playVideoSource(apiAsset('media?path=' + encodeURIComponent(rel)),
+        sizeBytes, '原片直出（客户端解码）', res.reason || '', token);
+    }
+  };
+  previewPollTimer = timer(poll, plan.action === 'busy' ? 2500 : 1200);
+}
 async function renderPreview() {
   const item = previewItems[previewIndex];
   if (!item) return;
   stopMedia();
+  const token = previewToken;
   byId('previewTitle').textContent = item.name || item.displayPath || '预览';
   const body = byId('previewBody');
   const rel = item.displayPath || (item.trashName ? '.xmhub-trash/' + item.trashName : '');
@@ -235,25 +287,27 @@ async function renderPreview() {
     body.innerHTML = '<img class="st-player" src="' + esc(mediaUrl) + '" alt="" />';
     byId('previewHint').textContent = '原图预览：' + rel;
   } else if (item.isVideo) {
-    const sizeBytes = Number(item.sizeBytes || 0);
-    const limit = 200 * 1024 * 1024;
-    if (sizeBytes && sizeBytes <= limit) {
-      byId('previewHint').textContent = '正在加载视频以支持拖动快进…';
-      try {
-        const resp = await fetch(mediaUrl, { credentials: 'include', cache: 'no-store' });
-        if (!resp.ok) throw new Error('HTTP ' + resp.status);
-        const blob = await resp.blob();
-        previewBlobUrl = URL.createObjectURL(blob);
-        body.innerHTML = '<video class="st-player" controls preload="auto" src="' +
-          esc(previewBlobUrl) + '"></video>';
-        byId('previewHint').textContent = '已加载完整视频，可自由拖动快进；关闭弹窗将立即停止播放。';
-      } catch (exc) {
-        byId('previewHint').textContent = '加载失败：' + (exc.message || exc);
-      }
+    const sizeBytes = Number(item.sizeBytes || item.size || 0);
+    let plan;
+    try { plan = await api('preview_plan', { path: rel }); }
+    catch (exc) {
+      if (token !== previewToken) return;
+      byId('previewHint').textContent = '无法获取预览方案：' + (exc.message || exc);
+      return;
+    }
+    if (token !== previewToken) return;
+    if (plan.action === 'transcoding' || plan.action === 'busy') {
+      byId('previewBody').innerHTML = '<p class="hg-field-hint">' +
+        esc(plan.reason || '正在准备视频…') + '</p>';
+      byId('previewHint').textContent = 'NAS 硬解代理 · ' + (plan.reason || '') +
+        (plan.action === 'transcoding' ? '（' + (plan.progress || 0) + '%）' : '');
+      pollPreview(plan, rel, sizeBytes, token);
+    } else if (plan.action === 'proxy') {
+      await playVideoSource(apiAsset('proxy?key=' + encodeURIComponent(plan.key)),
+        plan.proxySize || 0, 'NAS 硬解代理', plan.reason || '', token);
     } else {
-      body.innerHTML = '<video class="st-player" controls preload="metadata" src="' +
-        esc(mediaUrl) + '"></video>';
-      byId('previewHint').textContent = '文件超过 200 MB，按原文件流式播放；受插件网关限制暂不支持拖动快进，关闭弹窗将立即停止播放。';
+      await playVideoSource(mediaUrl, sizeBytes, '原片直出（客户端解码）',
+        plan.reason || '', token);
     }
   } else {
     body.innerHTML = '<p class="hg-field-hint">该文件不支持预览。</p>';
@@ -454,21 +508,36 @@ function addScopeRow(value) {
     '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-scope-remove title="删除此行">-</button>';
   host.appendChild(row);
 }
-function renderDirOptions() {
-  const q = (byId('dirFilter').value || '').trim().toLowerCase();
-  const list = scopeOptions.filter(name => !q || name.toLowerCase().indexOf(q) >= 0);
-  byId('dirOptions').innerHTML = list.length
-    ? list.slice(0, 200).map(name =>
-      '<div class="st-dir-item"><span class="st-dir-name" title="' + esc(name) + '">' +
-      esc(shorten(name, 60)) + '</span>' +
-      '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-dir-pick="' +
-      esc(name) + '">填入</button></div>').join('')
-    : '<p class="hg-field-hint">没有匹配的目录，可直接在输入框填写相对路径。</p>';
+async function loadDirBrowser() {
+  const entriesBox = byId('dirEntries');
+  byId('dirCurrent').textContent = '读取中…';
+  entriesBox.innerHTML = '';
+  try {
+    const res = await api('browse_dir', { path: dirPath });
+    dirPath = res.path || '';
+    byId('dirCurrent').textContent = dirPath ? (dirPath + '/') : '用户数据目录（根）';
+    byId('btnDirUp').disabled = !dirPath;
+    const entries = res.entries || [];
+    entriesBox.innerHTML = entries.length
+      ? entries.map(e =>
+        '<button type="button" class="hg-folder-tree-item st-dir-entry" data-path="' +
+        esc(e.path) + '">' +
+        '<span class="hg-folder-tree-main">' + esc(e.name) + '</span>' +
+        '<span class="hg-picker-chevron">›</span></button>').join('')
+      : '<p class="hg-field-hint">该目录没有可选的子文件夹，可直接选中当前目录。</p>';
+  } catch (exc) {
+    byId('dirCurrent').textContent = '读取失败';
+    entriesBox.innerHTML = '<p class="hg-field-hint">' + esc(exc.message || '无法读取目录') + '</p>';
+  }
 }
 function openDirModal() {
-  byId('dirFilter').value = '';
-  renderDirOptions();
+  dirPath = (activeScopeRow ? activeScopeRow.value.trim() : '').replace(/^\/+/, '');
   byId('dirModal').hidden = false;
+  loadDirBrowser();
+}
+function selectCurrentDir() {
+  if (activeScopeRow) activeScopeRow.value = dirPath;
+  byId('dirModal').hidden = true;
 }
 async function openScopeModal() {
   try {
@@ -518,6 +587,32 @@ async function saveFiletypes() {
     await refreshAll(true);
   } catch (exc) { notify(exc.message || '保存文件类型失败', true); }
 }
+async function loadSettings() {
+  try {
+    const st = await api('get_settings');
+    const check = byId('cfgHwDecode');
+    const state = byId('cfgHwState');
+    const pill = byId('cfgPill');
+    check.checked = Boolean(st.previewHwDecode);
+    check.disabled = !st.hwDecodeAvailable;
+    state.textContent = !st.hwDecodeAvailable ? '设备不支持'
+      : (st.previewHwDecode ? '已开启' : '已关闭');
+    state.className = 'hg-dm-status-pill ' +
+      (!st.hwDecodeAvailable ? 'hg-pill-warn' : st.previewHwDecode ? 'hg-pill-ok' : 'hg-pill-neutral');
+    pill.textContent = !st.hwDecodeAvailable ? '硬解不可用'
+      : (st.previewHwDecode ? '硬解已开启' : '硬解已关闭');
+    pill.className = state.className;
+  } catch (exc) {
+    byId('cfgPill').textContent = '读取失败';
+  }
+}
+async function saveSettings() {
+  try {
+    const st = await api('set_settings', { previewHwDecode: byId('cfgHwDecode').checked });
+    await loadSettings();
+    notify('预览硬解已' + (st.previewHwDecode ? '开启' : '关闭'));
+  } catch (exc) { notify(exc.message || '保存配置失败', true); }
+}
 function selectedTrashIds() {
   return Array.from(doc.querySelectorAll('[data-trash-id]:checked')).map(el => el.getAttribute('data-trash-id'));
 }
@@ -560,10 +655,10 @@ function bindEvents() {
       else row.querySelector('[data-scope-row]').value = '';
       return;
     }
-    const dirPick = ev.target.closest('[data-dir-pick]');
-    if (dirPick) {
-      if (activeScopeRow) activeScopeRow.value = dirPick.getAttribute('data-dir-pick');
-      byId('dirModal').hidden = true;
+    const dirEntry = ev.target.closest('[data-dir-entry]');
+    if (dirEntry) {
+      dirPath = dirEntry.getAttribute('data-path') || '';
+      loadDirBrowser();
       return;
     }
     const prev = ev.target.closest('[data-preview-group]');
@@ -600,8 +695,13 @@ function bindEvents() {
   byId('btnScopeAdd').addEventListener('click', () => addScopeRow(''));
   byId('scopeCancel').addEventListener('click', () => { byId('scopeModal').hidden = true; });
   byId('scopeSave').addEventListener('click', () => saveScope());
-  byId('dirFilter').addEventListener('input', renderDirOptions);
+  byId('btnDirUp').addEventListener('click', () => {
+    dirPath = dirPath.includes('/') ? dirPath.slice(0, dirPath.lastIndexOf('/')) : '';
+    loadDirBrowser();
+  });
+  byId('btnDirSelect').addEventListener('click', selectCurrentDir);
   byId('btnSaveFiletypes').addEventListener('click', () => saveFiletypes());
+  byId('btnSaveSettings').addEventListener('click', () => saveSettings());
   byId('btnPathClose').addEventListener('click', () => { byId('pathModal').hidden = true; });
   byId('btnCopyPath').addEventListener('click', () => {
     if (navigator.clipboard && copyPathText) navigator.clipboard.writeText(copyPathText).then(() => notify('已复制绝对路径'));
@@ -654,6 +754,7 @@ function bindEvents() {
 async function boot() {
   try { initShell(); } catch (exc) { showError('界面初始化异常：' + (exc.message || exc)); }
   try { bindEvents(); } catch (exc) { showError('事件绑定异常：' + (exc.message || exc)); }
+  await loadSettings();
   await refreshAll(false);
 }
 if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
