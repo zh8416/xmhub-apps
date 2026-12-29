@@ -21,7 +21,7 @@ import time
 import uuid
 from pathlib import Path
 
-VERSION = '0.1.2'
+VERSION = '0.1.3'
 BASE = Path('/data/backup/plugins/nasbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'

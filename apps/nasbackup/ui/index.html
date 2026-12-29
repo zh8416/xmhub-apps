@@ -11,7 +11,7 @@
   <title>多版本备份</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=0.1.2" />
+  <link rel="stylesheet" href="./styles.css?v=0.1.3" />
   <style>
     [hidden]{display:none!important}
     .nb-card{background:var(--surface-glass-3);border:0.5px solid var(--border-hairline);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0;overflow:hidden}
@@ -110,12 +110,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">任务概况</h2></div>
               <div id="ovTasks" class="hg-plugin-info-list"></div>
             </section>
-            <div id="runtimeCard" class="nb-card" hidden>
-              <div class="nb-card-head"><span id="runtimeLabel" class="nb-card-title">正在执行备份…</span><span class="nb-spacer"></span><span id="runtimePct" class="nb-card-title">0%</span></div>
-              <div class="nb-progress"><div id="runtimeBar"></div></div>
-              <div id="runtimeDetail" class="hg-field-hint" style="margin-top:8px">正在统计源文件…</div>
-            </div>
-            <footer class="hg-plugin-kicker">插件版本 0.1.2 · 多版本备份</footer>
+            <footer class="hg-plugin-kicker">插件版本 0.1.3 · 多版本备份</footer>
           </section>
 
           <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -157,7 +152,7 @@
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
-              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 多版本备份</h2><p class="hg-plugin-kicker">版本 0.1.2 · 类群晖 Hyper Backup 的开放仓库多版本备份</p></div>
+              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 多版本备份</h2><p class="hg-plugin-kicker">版本 0.1.3 · 类群晖 Hyper Backup 的开放仓库多版本备份</p></div>
               <div class="hg-plugin-info-list">
                 <p class="hg-field-hint"><strong>备份仓库</strong>：每个任务对应一个 <code>任务ID.nbk</code> 目录，内含 <code>repo.json</code>、<code>Versionlog/</code>、<code>Pool/file_pool/</code>、<code>Pool/chunk_index/</code>、<code>Control/</code>、<code>Config/</code> 与 <code>Guard/</code>。目录内不呈现原始文件树，外部看到的是版本清单与内容寻址数据块；仓库平时设为只读，防止误改误删。</p>
                 <p class="hg-field-hint"><strong>分块去重与增量</strong>：文件按 4 MiB 固定分块，逐块以 SHA-256 命名写入数据池；未变化的块跨版本、跨文件直接复用，修改大文件时仅新增变化块。索引与数据块均为开放 JSON / 二进制格式，即使插件不在也能按清单手工恢复。</p>
@@ -297,6 +292,7 @@
             <button id="btnRestoreSelected" class="hg-btn hg-btn-primary hg-btn-sm" type="button">还原所选</button>
             <button id="btnRestoreAll" class="hg-btn hg-btn-glass hg-btn-sm" type="button">还原整个版本</button>
             <button id="btnClearSelected" class="hg-btn hg-btn-glass hg-btn-sm" type="button">清空勾选</button>
+            <button id="btnDeleteVersion" class="hg-btn hg-btn-glass hg-btn-sm" type="button">删除该版本</button>
             <span id="selectedHint" class="nb-tag">未勾选</span>
             <span class="nb-spacer"></span>
             <button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-modal-close="versionModal">关闭</button>
@@ -312,7 +308,7 @@
           </div>
           <div class="hg-modal-body"><p id="confirmText" class="hg-field-hint"></p></div>
           <div class="hg-modal-footer">
-            <button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-modal-close="confirmModal">取消</button>
+            <button id="btnConfirmCancel" class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-modal-close="confirmModal">取消</button>
             <button id="btnConfirmOk" class="hg-btn hg-btn-primary hg-btn-sm" type="button">确定</button>
           </div>
         </div>
@@ -323,6 +319,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=0.1.2" defer></script>
+  <script src="app.js?v=0.1.3" defer></script>
 </body>
 </html>

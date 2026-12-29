@@ -188,9 +188,11 @@ async function apiBinary(action, data) {
 }
 function openModal(id) { byId(id).hidden = false; }
 function closeModal(id) { byId(id).hidden = true; }
-function openConfirm(title, text, callback) {
+function openConfirm(title, text, callback, yesLabel, noLabel) {
   byId('confirmTitle').textContent = title;
   byId('confirmText').textContent = text;
+  byId('btnConfirmOk').textContent = yesLabel || '确定';
+  byId('btnConfirmCancel').textContent = noLabel || '取消';
   confirmCallback = callback;
   openModal('confirmModal');
 }
@@ -237,28 +239,26 @@ function renderOverview() {
     ' · 上次 ' + esc(fmtTime(t.lastRunAt)) + '</span></div></div>'
   ).join('') : '<p class="hg-field-hint">暂无备份任务，点击右上角「新建任务」开始。</p>';
 
-  const card = byId('runtimeCard');
-  if (rt.running) {
-    card.hidden = false;
-    const pct = rt.totalBytes ? Math.min(100, Math.round(rt.doneBytes / rt.totalBytes * 100)) : 0;
-    byId('runtimeLabel').textContent = (rt.message || '正在执行备份') + ' · ' + (rt.name || '');
-    byId('runtimePct').textContent = pct + '%';
-    byId('runtimeBar').style.width = pct + '%';
-    byId('runtimeDetail').textContent =
-      '文件 ' + rt.doneFiles + ' / ' + rt.totalFiles +
-      ' · 数据 ' + fmtSize(rt.doneBytes) + ' / ' + fmtSize(rt.totalBytes) +
-      ' · 新增 ' + fmtSize(rt.addedBytes) + ' · 复用 ' + fmtSize(rt.reusedBytes) +
-      ' · 速度 ' + fmtSize(rt.speed || 0) + '/s' +
-      (rt.eta ? ' · 预计剩余 ' + rt.eta + ' 秒' : '');
-  } else {
-    card.hidden = true;
-  }
+  byId('stripState').textContent = rt.running ? '状态：执行中' : '状态：空闲';
 }
 
 function renderTasks() {
   const list = tasks();
   byId('taskRows').innerHTML = list.length ? list.map(t => {
     const sched = t.schedule || {};
+    const rt = statusData && statusData.runtime;
+    const run = rt && rt.running && rt.taskId === t.id ? rt : null;
+    let progressHtml = '';
+    if (run) {
+      const pct = run.totalBytes ? Math.min(100, Math.round(run.doneBytes / run.totalBytes * 100)) : 0;
+      progressHtml = '<div class="nb-progress"><div style="width:' + pct + '%"></div></div>' +
+        '<div class="hg-field-hint" style="margin-top:6px">' + esc(run.message || '正在执行备份') +
+        ' · ' + pct + '% · 文件 ' + run.doneFiles + ' / ' + run.totalFiles +
+        ' · 数据 ' + fmtSize(run.doneBytes) + ' / ' + fmtSize(run.totalBytes) +
+        ' · 新增 ' + fmtSize(run.addedBytes) + ' · 复用 ' + fmtSize(run.reusedBytes) +
+        ' · 速度 ' + fmtSize(run.speed || 0) + '/s' +
+        (run.eta ? ' · 预计剩余 ' + run.eta + ' 秒' : '') + '</div>';
+    }
     return '<div class="nb-card">' +
       '<div class="nb-card-head"><span class="nb-task-name">' + esc(t.name) + '</span>' +
       pill(t.enabled ? '已启用' : '已停用', t.enabled ? 'success' : 'neutral') +
@@ -279,7 +279,7 @@ function renderTasks() {
       '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-toggle="' + esc(t.id) + '" data-enabled="' +
       (t.enabled ? '0' : '1') + '">' + (t.enabled ? '停用' : '启用') + '</button>' +
       '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-delete="' + esc(t.id) + '">删除</button>' +
-      '</div></div>';
+      '</div>' + progressHtml + '</div>';
   }).join('') : '<p class="hg-field-hint">暂无备份任务。</p>';
 }
 
@@ -482,11 +482,27 @@ async function saveTask() {
     return;
   }
   try {
-    if (editingId) await api('update_task', Object.assign({ id: editingId }, payload));
-    else await api('create_task', payload);
+    const saved = await (editingId
+      ? api('update_task', Object.assign({ id: editingId }, payload))
+      : api('create_task', payload));
+    const savedId = editingId || (saved.task && saved.task.id) || '';
+    const prev = editingId ? taskById(editingId) : null;
+    const sourceChanged = !editingId || !prev || prev.source !== payload.source;
     closeModal('taskModal');
-    notify(editingId ? '任务已更新' : '任务已创建，点击「立即备份」生成第一个版本');
+    notify(editingId ? '任务已更新' : '任务已创建');
     await refresh();
+    if (savedId && sourceChanged) {
+      timer(() => openConfirm('是否立刻备份',
+        '任务「' + payload.name + '」已保存，是否现在立刻执行一次备份？',
+        async () => {
+          try {
+            const res = await api('run_task', { id: savedId });
+            if (!res.result || !res.result.ok) throw new Error((res.result && res.result.error) || '备份失败');
+            notify('版本 ' + res.result.version + ' 已生成，新增 ' + fmtSize(res.result.addedBytes));
+            await refresh();
+          } catch (exc) { notify(exc.message || '执行失败', true); }
+        }, '是，立刻备份', '否，暂不备份'), 1000);
+    }
   } catch (exc) {
     notify(exc.message || '保存任务失败', true);
   }
@@ -601,6 +617,24 @@ function bind() {
     if (id === 'btnRestoreAll') { openRestoreModal(true); return; }
     if (id === 'btnConfirmRestore') { await confirmRestore(); return; }
     if (id === 'btnClearSelected') { selected.clear(); renderTree(); return; }
+    if (id === 'btnDeleteVersion') {
+      const v = browseVersion;
+      const t = taskById(browseTask);
+      if (!v) return;
+      openConfirm('删除历史版本',
+        '将删除任务「' + (t ? t.name : '') + '」的 ' +
+        (browseData ? (browseData.timeText || fmtTime(browseData.createdAt)) : v) +
+        ' 版本，并回收不再被其他版本引用的数据块。此操作不可恢复，确定删除吗？',
+        async () => {
+          try {
+            const res = await api('delete_version', { taskId: browseTask, version: v });
+            closeModal('versionModal');
+            notify('版本已删除，剩余 ' + res.versionCount + ' 个版本');
+            await refresh();
+          } catch (exc) { notify(exc.message || '删除版本失败', true); }
+        }, '是，删除版本', '否，保留');
+      return;
+    }
     if (id === 'btnExpandAll') { expanded = new Set(allDirPaths); renderTree(); return; }
     if (id === 'btnCollapseAll') { expanded = new Set(['']); renderTree(); return; }
     if (id === 'btnRefreshLogs') {

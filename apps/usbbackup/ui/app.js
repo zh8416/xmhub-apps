@@ -152,9 +152,11 @@ async function api(action, data) {
     throw exc;
   } finally { clearTimer(guard); }
 }
-function openConfirm(title, text, callback) {
+function openConfirm(title, text, callback, yesLabel, noLabel) {
   byId('confirmTitle').textContent = title;
   byId('confirmText').textContent = text;
+  byId('btnConfirmOk').textContent = yesLabel || '确认执行';
+  byId('btnConfirmCancel').textContent = noLabel || '取消';
   confirmCallback = callback;
   byId('confirmModal').hidden = false;
 }
@@ -206,27 +208,7 @@ function renderOverview() {
       infoRow('历史成功 / 失败', String(s.success || 0) + ' / ' + String(s.failed || 0))
     : '<p class="hg-field-hint">还没有备份任务，点击右上角「新建任务」开始配置。</p>';
   const rt = statusData && statusData.runtime;
-  const card = byId('runtimeCard');
-  if (rt && rt.running) {
-    const p = rt.progress || {};
-    const total = Number(p.totalBytes || 0);
-    const done = Number(p.doneBytes || 0);
-    const pct = total > 0 ? Math.min(100, Math.round(done / total * 100)) : Math.min(100, Number(p.percent || 0));
-    card.hidden = false;
-    byId('runtimeLabel').textContent = '正在执行：' + (rt.name || rt.taskId) + '（' + (rt.stage || '处理中') + '）';
-    byId('runtimePct').textContent = pct + '%';
-    byId('runtimeBar').style.width = pct + '%';
-    const parts = [];
-    if (p.totalFiles) parts.push('已传输文件 ' + (p.doneFiles || 0) + ' / ' + p.totalFiles);
-    if (total) parts.push('已传输大小 ' + fmtSize(done) + ' / ' + fmtSize(total));
-    if (p.speed) parts.push('速度 ' + p.speed);
-    if (p.eta) parts.push('预计 ' + p.eta);
-    byId('runtimeDetail').textContent = parts.join(' · ') || '正在统计源文件…';
-    byId('stripState').textContent = '状态：执行中 ' + pct + '%';
-  } else {
-    card.hidden = true;
-    byId('stripState').textContent = '状态：空闲';
-  }
+  byId('stripState').textContent = (rt && rt.running) ? '状态：执行中' : '状态：空闲';
 }
 function renderTasks() {
   const tasks = (statusData && statusData.tasks) || [];
@@ -246,6 +228,23 @@ function renderTasks() {
       sched += '（' + (sc.type === 'weekly' ? '每周' : '每天') + ' ' +
         String(sc.hour).padStart(2, '0') + ':' + String(sc.minute).padStart(2, '0') + '）';
     }
+    const rt = statusData && statusData.runtime;
+    const run = rt && rt.running && rt.taskId === t.id ? rt : null;
+    let progressHtml = '';
+    if (run) {
+      const p = run.progress || {};
+      const total = Number(p.totalBytes || 0);
+      const done = Number(p.doneBytes || 0);
+      const pct = total > 0 ? Math.min(100, Math.round(done / total * 100)) : Math.min(100, Number(p.percent || 0));
+      const parts = [];
+      if (p.totalFiles) parts.push('已传输文件 ' + (p.doneFiles || 0) + ' / ' + p.totalFiles);
+      if (total) parts.push('已传输大小 ' + fmtSize(done) + ' / ' + fmtSize(total));
+      if (p.speed) parts.push('速度 ' + p.speed);
+      if (p.eta) parts.push('预计 ' + p.eta);
+      progressHtml = '<div class="ub-progress" style="margin-top:10px"><div style="width:' + pct + '%"></div></div>' +
+        '<div class="hg-field-hint" style="margin-top:6px">' + esc(run.stage || '处理中') + ' · ' + pct + '%' +
+        (parts.length ? ' · ' + esc(parts.join(' · ')) : ' · 正在统计源文件…') + '</div>';
+    }
     return '<div class="ub-card" data-task-card="' + esc(t.id) + '">' +
       '<div class="ub-task-head"><span class="ub-task-name">' + esc(t.name) + '</span>' +
       statusPill + last + '<span class="ub-spacer"></span>' + tag(DIRECTION_LABEL[t.direction] || t.direction) + '</div>' +
@@ -262,7 +261,7 @@ function renderTasks() {
       (t.enabled ? '暂停' : '启用') + '</button>' +
       '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-edit="' + esc(t.id) + '">编辑</button>' +
       '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-del="' + esc(t.id) + '">删除</button>' +
-      '</div></div>';
+      '</div>' + progressHtml + '</div>';
   }).join('');
 }
 function renderLogs() {
@@ -430,11 +429,30 @@ async function saveTask() {
   if (!form.source || !form.target) { notify('请填写源目录和目标目录', true); return; }
   const doSave = async () => {
     try {
-      if (editingId) await api('update_task', { id: editingId, ...form });
-      else await api('create_task', form);
+      let saved = await (editingId
+        ? api('update_task', { id: editingId, ...form })
+        : api('create_task', form));
+      const savedId = editingId || (saved.task && saved.task.id) || '';
+      const prev = editingId ? ((statusData && statusData.tasks) || []).find(t => t.id === editingId) : null;
+      const sourceChanged = !editingId || !prev || prev.source !== form.source;
       byId('taskModal').hidden = true;
       notify('备份任务已保存');
       await refreshAll(true);
+      if (savedId && sourceChanged) {
+        timer(() => openConfirm('是否立刻备份',
+          '任务「' + form.name + '」已保存，是否现在立刻执行一次备份？',
+          async () => {
+            try {
+              notify('已提交任务，正在执行…');
+              const d = await api('run_task', { id: savedId });
+              const r = d.result || {};
+              notify(r.ok
+                ? ('备份完成：' + (r.files || 0) + ' 个文件 / ' + (r.bytesText || '0 B') + '，耗时 ' + (r.duration || 0) + ' 秒')
+                : ('备份失败：' + (r.error || '未知错误')), !r.ok);
+              await refreshAll(true);
+            } catch (exc) { notify(exc.message || '执行失败', true); }
+          }, '是，立刻备份', '否，暂不备份'), 1000);
+      }
     } catch (exc) { notify(exc.message, true); }
   };
   if (form.deleteSource) {
