@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.5'
+VERSION = '1.0.6'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -519,7 +519,14 @@ def _parse_stats(text: str) -> dict:
     stats = {'files': 0, 'bytes': 0, 'regular': 0}
     for line in text.splitlines():
         line = line.strip()
-        if line.startswith('Number of regular files:'):
+        if line.startswith('Number of files:'):
+            m = re.search(r'\(reg:\s*([\d,]+)', line)
+            if m:
+                try:
+                    stats['regular'] = int(m.group(1).replace(',', ''))
+                except ValueError:
+                    pass
+        elif line.startswith('Number of regular files:'):
             try:
                 stats['regular'] = int(line.split(':', 1)[1].split('(', 1)[0].strip().replace(',', ''))
             except ValueError:
