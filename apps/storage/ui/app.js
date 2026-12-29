@@ -343,18 +343,20 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     p.blobUrl = URL.createObjectURL(blob);
     applySource(p.blobUrl, offset, autoplay, true);
   }
-  function segmentUrl(target) {
+  function segmentUrl(target, duration) {
     const qs = p.key ? ('key=' + encodeURIComponent(p.key)) : ('path=' + encodeURIComponent(p.rel));
-    return apiAsset('segment?' + qs + '&start=' + encodeURIComponent(Math.max(0, target).toFixed(2)));
+    let url = apiAsset('segment?' + qs + '&start=' + encodeURIComponent(Math.max(0, target).toFixed(2)));
+    if (duration) url += '&duration=' + encodeURIComponent(duration);
+    return url;
   }
-  // 大文件顺序播放直接流式读取原片，不切段；仅在拖动定位或长段播完时请求一次长片段
-  function loadSegment(target, autoplay) {
+  // 起播先取 10 秒 faststart 头段（绕开 moov 在尾部的文件起播慢），随后自动接 20~180 秒长段流式续播
+  function loadSegment(target, autoplay, duration) {
     if (videoPlayer !== p) return;
     p.seeking = false;
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(target / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
     hint.textContent = modeLabel + ' · 正在定位到 ' + fmtDuration(target) + '…';
-    applySource(segmentUrl(target), target, autoplay, false);
+    applySource(segmentUrl(target, duration), target, autoplay, false);
   }
   video.addEventListener('timeupdate', updateProgress);
   video.addEventListener('loadedmetadata', () => {
@@ -457,8 +459,8 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
         hint.textContent = '加载失败：' + (exc.message || exc);
       });
   } else {
-    applySource(src, 0, true, true);
-    hint.textContent = modeLabel + ' · ' + (reason || '局域网流式播放，拖动进度条可定位') +
+    loadSegment(0, true, 10);
+    hint.textContent = modeLabel + ' · ' + (reason || '快速起播，随后自动续播长片段') +
       '；关闭弹窗将立即停止播放。';
   }
 }
@@ -565,13 +567,17 @@ function renderOverview() {
     infoRow(t.kind || '其他', '<span class="hg-tabular-nums">' + esc(fmtSize(t.size)) + ' · ' + t.count + ' 个文件</span>')
   ).join('') || '<p class="hg-field-hint">暂无索引统计</p>';
 }
-function renderDup() {
-  const d = scanData;
-  if (!d) return;
-  const dup = d.duplicates || {};
+function updateDupPill() {
+  const dup = (scanData && scanData.duplicates) || {};
   const groups = dup.groups || [];
   byId('dupPill').textContent = dup.available ? groups.length + ' 组 · 可释放 ' + fmtSize(dup.reclaimable) : '索引不可用';
   byId('dupPill').className = 'hg-dm-status-pill ' + (dup.available ? 'hg-pill-ok' : 'hg-pill-warn');
+}
+function renderDup() {
+  const d = scanData;
+  if (!d) return;
+  updateDupPill();
+  const groups = (d.duplicates && d.duplicates.groups) || [];
   if (!groups.length) {
     byId('dupRows').innerHTML = '<p class="hg-field-hint">没有发现重复文件分组，或官方 dupcheck 缓存尚未建立。</p>';
     return;
@@ -579,10 +585,10 @@ function renderDup() {
   byId('dupRows').innerHTML = groups.map((g, gi) => {
     const files = g.files || [];
     const cards = files.map((f, fi) => {
-      const keep = f.path === g.suggestedKeep;
-      const checkbox = '<label class="st-thumb-check" title="勾选保留">' +
-        '<input type="checkbox" data-dup-keep="' + gi + '" data-dup-path="' + esc(f.path) + '"' +
-        (keep ? ' checked' : '') + ' /><span class="st-check-mark"></span></label>';
+      const del = f.path !== g.suggestedKeep;
+      const checkbox = '<label class="st-thumb-check" title="勾选删除">' +
+        '<input type="checkbox" data-dup-del="' + gi + '" data-dup-path="' + esc(f.path) + '"' +
+        (del ? ' checked' : '') + ' /><span class="st-check-mark is-del-mark"></span></label>';
       const preview = f.isImage || f.isVideo
         ? '<button type="button" class="st-thumb" data-preview-group="' + gi + '" data-preview-index="' + fi + '">' +
           '<img loading="lazy" src="' + esc(apiAsset('thumb?path=' + encodeURIComponent(f.displayPath))) +
@@ -590,7 +596,7 @@ function renderDup() {
           '<span class="st-thumb-label" style="display:none">' + (f.isVideo ? '视频' : '图片') + '</span></button>'
         : '<button type="button" class="st-thumb" data-preview-group="' + gi + '" data-preview-index="' + fi + '">' +
           '<span class="st-thumb-label">' + esc((f.name.split('.').pop() || '文件').toUpperCase()) + '</span></button>';
-      return '<div class="st-card' + (keep ? ' is-keep' : '') + '">' +
+      return '<div class="st-card' + (del ? ' is-del' : '') + '">' +
         '<div class="st-thumb-wrap">' + preview + checkbox + '</div>' +
         '<div class="st-card-path" title="' + esc(f.displayPath) + '">' + esc(fmtSize(f.size)) +
         ' · ' + esc(fmtDate(f.mtime)) + '</div>' +
@@ -605,7 +611,10 @@ function renderDup() {
       '<span class="st-spacer"></span>' +
       '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-smart-merge="' + gi + '">智能合并</button>' +
       '</div><div class="st-cards">' + cards + '</div>' +
-      '<div class="st-actions"><button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-move-rest="' + gi + '">未勾选移入回收站</button></div></div>';
+      '<div class="st-actions">' +
+      '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-ignore-group="' + gi + '">忽略重复</button>' +
+      '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm st-btn-danger" data-delete-checked="' + gi + '">删除已勾选</button>' +
+      '</div></div>';
   }).join('');
 }
 function renderLarge() {
@@ -687,20 +696,33 @@ async function refreshAll(force) {
     byId('refresh').disabled = false;
   }
 }
-function selectedKeepPaths(gi) {
-  return Array.from(doc.querySelectorAll('[data-dup-keep="' + gi + '"]:checked'))
+function selectedDelPaths(gi) {
+  return Array.from(doc.querySelectorAll('[data-dup-del="' + gi + '"]:checked'))
     .map(el => el.getAttribute('data-dup-path'));
 }
-function unselectedPaths(gi) {
-  return Array.from(doc.querySelectorAll('[data-dup-keep="' + gi + '"]:not(:checked)'))
-    .map(el => el.getAttribute('data-dup-path'));
+function currentGroup(gi) {
+  return ((scanData && scanData.duplicates && scanData.duplicates.groups) || [])[gi];
 }
-async function movePaths(paths, groupId, message) {
-  if (!paths.length) { notify('没有需要移出的文件'); return; }
+function dropGroup(gi) {
+  const dup = scanData && scanData.duplicates;
+  const groups = dup && dup.groups;
+  if (!groups || !groups[gi]) return;
+  groups.splice(gi, 1);
+  dup.reclaimable = groups.reduce((sum, g) => sum + Math.max(0, (Number(g.count) || 1) - 1) * (Number(g.size) || 0), 0);
+}
+async function refreshTrashOnly() {
+  trashData = await api('trash', {});
+  renderTrash();
+  await renderOperations();
+}
+async function movePaths(paths, groupId, gi, message) {
+  if (!paths.length) { notify('请先勾选要删除的条目'); return; }
   try {
     const res = await api('move_to_trash', { paths: paths, groupId: groupId || '' });
+    dropGroup(gi);
+    renderDup();
+    await refreshTrashOnly();
     notify(message || ('已移入回收站 ' + res.moved.length + ' 项'));
-    await refreshAll(true);
   } catch (exc) { notify(exc.message || '移动失败', true); }
 }
 function addScopeRow(value) {
@@ -883,23 +905,30 @@ function bindEvents() {
     const smart = ev.target.closest('[data-smart-merge]');
     if (smart) {
       const gi = Number(smart.getAttribute('data-smart-merge'));
-      const group = ((scanData && scanData.duplicates && scanData.duplicates.groups) || [])[gi];
+      const group = currentGroup(gi);
       if (!group) return;
-      const keep = selectedKeepPaths(gi);
-      const keepSet = new Set(keep.length ? keep : [group.suggestedKeep]);
-      const paths = (group.files || []).map(f => f.path).filter(p => !keepSet.has(p));
-      await movePaths(paths, group.id, '智能合并完成，已将 ' + paths.length + ' 个重复项移入回收站');
+      const paths = (group.files || []).map(f => f.path).filter(p => p !== group.suggestedKeep);
+      await movePaths(paths, group.id, gi, '智能合并完成，已将 ' + paths.length + ' 个重复项移入回收站');
       return;
     }
-    const rest = ev.target.closest('[data-move-rest]');
-    if (rest) {
-      const gi = Number(rest.getAttribute('data-move-rest'));
-      const group = ((scanData && scanData.duplicates && scanData.duplicates.groups) || [])[gi];
-      await movePaths(unselectedPaths(gi), group ? group.id : '', '未勾选项目已移入回收站');
+    const ignore = ev.target.closest('[data-ignore-group]');
+    if (ignore) {
+      const gi = Number(ignore.getAttribute('data-ignore-group'));
+      dropGroup(gi);
+      renderDup();
+      notify('已忽略该重复组，重新扫描后会再次出现');
+      return;
+    }
+    const del = ev.target.closest('[data-delete-checked]');
+    if (del) {
+      const gi = Number(del.getAttribute('data-delete-checked'));
+      const group = currentGroup(gi);
+      const paths = selectedDelPaths(gi);
+      await movePaths(paths, group ? group.id : '', gi, '已移入回收站 ' + paths.length + ' 项');
       return;
     }
     const card = ev.target.closest('.st-card');
-    if (card) card.classList.toggle('is-keep', Boolean(card.querySelector('input[type=checkbox]:checked')));
+    if (card) card.classList.toggle('is-del', Boolean(card.querySelector('input[type=checkbox]:checked')));
   });
   byId('refresh').addEventListener('click', () => refreshAll(true));
   byId('btnScope').addEventListener('click', () => openScopeModal());
@@ -942,9 +971,10 @@ function bindEvents() {
     if (!ids.length) { notify('请先勾选要还原的项目'); return; }
     try {
       const res = await api('restore', { ids: ids });
-      notify('已还原 ' + res.restored.length + ' 项' + (res.blocked.length ? '，' + res.blocked.length + ' 项被阻止' : ''),
+      notify('已还原 ' + res.restored.length + ' 项' + (res.blocked.length ? '，' + res.blocked.length + ' 项被阻止' : '') +
+        '；重复列表需重新扫描才会更新',
         Boolean(res.blocked.length));
-      await refreshAll(true);
+      await refreshTrashOnly();
     } catch (exc) { notify(exc.message || '还原失败', true); }
   });
   byId('btnPurge').addEventListener('click', () => {

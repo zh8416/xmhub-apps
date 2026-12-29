@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.4.1'
+VERSION = '0.4.2'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
@@ -1199,7 +1199,7 @@ def video_segment(owner: str, path: str = '', start: float = 0, key: str = '',
             seg_len = max(20.0, min(180.0, (128 * 1024 * 1024) / bitrate))
         seg_len = round(seg_len, 1)
     else:
-        seg_len = max(20.0, min(seg_len, 600.0))
+        seg_len = max(8.0, min(seg_len, 600.0))
     cache_key = hashlib.sha1(('%s|%s|%s|%s|%s' % (
         rel, st.st_size, int(st.st_mtime), round(start, 1), seg_len)).encode()).hexdigest()
     out = SEGMENT_DIR / (cache_key + '.mp4')
