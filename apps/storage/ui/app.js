@@ -430,21 +430,6 @@ async function renderOperations() {
     byId('opList').innerHTML = '<p class="hg-field-hint">无法读取操作记录。</p>';
   }
 }
-function renderSmart() {
-  const d = scanData;
-  if (!d) return;
-  const sm = d.smart || {};
-  const disks = (sm.disks || []).map(x =>
-    infoRow(x.device + ' · ' + (x.model || '未知型号'),
-      pill(x.health || '未知', (x.health || '').toLowerCase() === 'passed' ? 'ok' : 'warn') +
-      ' <span class="hg-tabular-nums">温度 ' + esc(x.temp || '—') + '</span>')
-  ).join('');
-  const hist = (sm.history || []).map(h =>
-    infoRow(esc(fmtTime(h.time)), '<span class="hg-tabular-nums">' + esc(h.health || '—') +
-      ' · ' + esc(h.mode || '—') + ' · ' + esc(fmtSize(h.size)) + '</span>')
-  ).join('');
-  byId('smartRows').innerHTML = disks + hist || '<p class="hg-field-hint">暂无 SMART 数据</p>';
-}
 function switchPage(page) {
   doc.querySelectorAll('[data-page]').forEach(btn => {
     const active = btn.getAttribute('data-page') === page;
@@ -468,7 +453,7 @@ async function refreshAll(force) {
   showError('');
   try {
     scanData = await api('scan', { force: Boolean(force) });
-    renderOverview(); renderDup(); renderFiletypes(); renderLarge(); renderSmart();
+    renderOverview(); renderDup(); renderFiletypes(); renderLarge();
     trashData = await api('trash', {});
     renderTrash();
     await renderOperations();

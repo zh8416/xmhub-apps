@@ -19,14 +19,13 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.3.1'
+VERSION = '0.3.2'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
 PROXY_DIR = STATE / 'proxy'
 DUP_DB = Path('/nas/sys/dupcheck/dupcache.db')
 FINDEX_DIR = Path('/nas/sys/findex')
-SMART_DB = Path('/etc/nas/smart.db')
 TRASH_DIR = Path('/nas/sys/system/data/trash')
 USER_RE = re.compile(r'^u\d+$')
 CACHE_TTL = 300
@@ -1103,38 +1102,6 @@ def trash_summary(owner: str) -> dict:
             'recent': recent[:8], 'available': True}
 
 
-def smart_history(limit: int = 10) -> dict:
-    conn = _ro_conn(SMART_DB)
-    history = []
-    if conn is not None:
-        try:
-            rows = conn.execute(
-                'SELECT sn, size, health, mode, time, autotest FROM hrecords '
-                'ORDER BY time DESC LIMIT ?', (limit,)).fetchall()
-            history = [{'sn': str(sn or ''), 'size': _fmt_size(sz), 'health': str(h or ''),
-                        'mode': str(m or ''), 'time': _fmt_size(t),
-                        'autotest': _fmt_size(a)} for sn, sz, h, m, t, a in rows]
-        except sqlite3.Error:
-            pass
-        finally:
-            conn.close()
-    disks = []
-    for dev in ('/dev/sda', '/dev/sdb'):
-        rc, out, _ = run(['smartctl', '-a', dev], timeout=12)
-        if rc != 0:
-            continue
-        model, temp, health = '', '', ''
-        for line in out.splitlines():
-            if 'Device Model:' in line or 'Model Number:' in line:
-                model = line.split(':', 1)[1].strip()
-            elif line.startswith('194 '):
-                temp = line.split()[-1]
-            elif 'SMART overall-health self-assessment test result:' in line:
-                health = line.split(':', 1)[1].strip()
-        disks.append({'device': dev, 'model': model, 'health': health, 'temp': temp})
-    return {'history': history, 'disks': disks, 'available': bool(history or disks)}
-
-
 def scan(owner: str, force: bool = False) -> dict:
     if not USER_RE.fullmatch(owner):
         raise ValueError('无效机主标识')
@@ -1168,7 +1135,6 @@ def scan(owner: str, force: bool = False) -> dict:
         'types': type_breakdown(owner, subdirs),
         'trash': trash_summary(owner),
         'pluginTrash': {'items': plugin_trash_items(owner)},
-        'smart': smart_history(),
     }
     try:
         tmp = cache.with_suffix('.tmp')

@@ -134,7 +134,6 @@ def _dispatch(action, owner, data):
                 'capabilities': {
                     'dupcheck': engine.DUP_DB.is_file(),
                     'findex': engine._findex_db() is not None,
-                    'smart': engine.SMART_DB.is_file(),
                     'trash': engine.TRASH_DIR.is_dir(),
                     'thumb': True,
                     'recycle': True,
@@ -172,8 +171,6 @@ def _dispatch(action, owner, data):
     if action == 'trash':
         return {'ok': True, 'system': engine.trash_summary(owner),
                 'plugin': {'items': engine.plugin_trash_items(owner)}}
-    if action == 'smart':
-        return {'ok': True, **engine.smart_history()}
     if action == 'move_to_trash':
         return engine.move_to_trash(owner, data.get('paths') or [],
                                     str(data.get('groupId') or ''))
@@ -230,7 +227,7 @@ def application(environ, start_response):
             except (ValueError, OSError) as exc:
                 return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
         if action not in {'status', 'get_settings', 'get_scope', 'browse_dir', 'get_filetypes',
-                          'scan', 'duplicates', 'largest', 'trash', 'smart', 'operations'}:
+                          'scan', 'duplicates', 'largest', 'trash', 'operations'}:
             return _respond(start_response, '405 Method Not Allowed', {'ok': False, 'error': 'Use POST'})
         data = {}
     elif method == 'POST':

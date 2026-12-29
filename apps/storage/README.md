@@ -2,7 +2,7 @@
 
 小米 NAS Plugin Hub 扩展。在机主自己的数据目录内做空间分析、重复文件合并与回收站管理，不改动任何官方数据库或官方回收站。
 
-## 功能（0.3.1 用户数据治理版）
+## 功能（0.3.2 用户数据治理版）
 
 - 概览：存储池与挂载容量、按文件类型占用、重复文件可释放空间、本插件回收站统计。
 - 重复文件：按组卡片展示，组头显示修改日期与项数；勾选框内置在预览左上角，点击预览打开图片灯箱或视频迷你播放器，点击卡片下方路径可查看相对路径与设备绝对路径；支持勾选保留项、智能合并与「未勾选移入回收站」。
@@ -11,7 +11,6 @@
 - 调整扫描范围：以用户数据目录为根，多行相对路径输入，支持「+ 新增一行 / - 删除行」；目录浏览按 iSCSI 插件风格逐层点击子文件夹进入，可「上一层」并「选中当前目录」。
 - 插件配置：可开启或关闭「预览硬解（NAS VPU 转码）」。开启后，预览 HEVC / 10bit / 高码率等浏览器不易硬解的视频时，由设备 V4L2 M2M 硬件解码并转码为 H.264 代理（单独封装原音轨），生成后缓存复用；已是浏览器兼容 H.264 的原片、超过 300 MB 或 30 分钟的视频、以及无可用 VPU 时自动原片直出。转码期间显示进度，失败自动回退原片。
 - 回收站：本插件独立回收站可勾选还原到原位置或经二次确认永久删除；系统回收站仅作只读统计；保留操作记录。
-- 硬盘健康：`smartctl` 实时摘要 + 系统 SMART 历史记录。
 
 ## 安全边界
 
@@ -25,9 +24,9 @@
 ## 数据与接口
 
 - 后端：`backend/app.py`（WSGI），`backend/engine.py`（扫描、缩略图、媒体分段、回收站）。
-- 只读 API：`status`、`get_settings`、`get_scope`、`browse_dir`、`preview_plan`、`preview_progress`、`scan`、`duplicates`、`largest`、`trash`、`smart`、`operations`；媒体：`thumb`、`media`（支持 `range` 分段参数）、`proxy`（硬解代理，支持 `range` 分段参数）。
+- 只读 API：`status`、`get_settings`、`get_scope`、`browse_dir`、`preview_plan`、`preview_progress`、`scan`、`duplicates`、`largest`、`trash`、`operations`；媒体：`thumb`、`media`（支持 `range` 分段参数）、`proxy`（硬解代理，支持 `range` 分段参数）。
 - 写入 API：`set_settings`、`set_scope`、`move_to_trash`、`restore`、`purge`。
-- 无随包二进制；仅调用系统自带 `df`、`smartctl`、`ffprobe` 与 `ffmpeg`。
+- 无随包二进制；仅调用系统自带 `df`、`ffprobe` 与 `ffmpeg`。
 
 ## 许可
 
