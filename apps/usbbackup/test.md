@@ -13,7 +13,7 @@
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
 | 当前版本 / Release | `1.0.8` / `plugin-usbbackup-v1.0.8` |
-| 安装包 | `usbbackup-1.0.7.mihub`（223,959 bytes），SHA-256 `f81fdcd3a4082fb8874b78797bae580d1ef97a96114b705da502bcfcfdfe3b8e` |
+| 安装包 | `usbbackup-1.0.8.mihub`（225,130 bytes），SHA-256 `81d343eb757d955f0ab4fd304de3b953b47362f2593d683c6242f92918cd3030` |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59107`、`port=19897`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
