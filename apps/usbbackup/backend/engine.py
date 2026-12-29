@@ -18,7 +18,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.0'
+VERSION = '1.0.1'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -210,10 +210,8 @@ def browse_dir(owner: str, ref: str = '', mountpoint: str = '') -> dict:
         sub = ref[4:].lstrip('/')
         try:
             chosen = next(m for m in usb_mounts() if m['mountpoint'] == mountpoint) if mountpoint else _pick_usb_mount()
-        except StopIteration:
-            return {'ref': 'USB:', 'path': 'USB:', 'entries': [], 'error': '当前未检测到 USB 设备'}
-        except ValueError:
-            return {'ref': 'USB:', 'path': 'USB:', 'entries': [], 'error': '当前未检测到 USB 设备'}
+        except (StopIteration, ValueError):
+            return {'ok': True, 'ref': 'USB:', 'path': 'USB:', 'entries': [], 'error': '当前未检测到 USB 设备'}
         base = Path(chosen['mountpoint']).resolve(strict=False)
         current = (base / sub).resolve(strict=False)
         prefix = 'USB:'
@@ -224,9 +222,9 @@ def browse_dir(owner: str, ref: str = '', mountpoint: str = '') -> dict:
         prefix = ''
         roots = [base]
     if not any(current == r or r in current.parents for r in roots):
-        return {'ref': ref, 'path': ref, 'entries': [], 'error': '目录超出允许范围'}
+        return {'ok': True, 'ref': ref, 'path': ref, 'entries': [], 'error': '目录超出允许范围'}
     if not current.is_dir():
-        return {'ref': ref, 'path': ref, 'entries': [], 'error': '目录不存在'}
+        return {'ok': True, 'ref': ref, 'path': ref, 'entries': [], 'error': '目录不存在'}
     rel = '' if current == base else str(current)[len(str(base)) + 1:].replace(os.sep, '/')
     show = prefix + rel
     entries = []
@@ -238,7 +236,7 @@ def browse_dir(owner: str, ref: str = '', mountpoint: str = '') -> dict:
             entries.append({'name': item.name, 'ref': prefix + child_rel})
     except OSError:
         pass
-    return {'ref': show, 'path': show, 'entries': entries, 'error': ''}
+    return {'ok': True, 'ref': show, 'path': show, 'entries': entries, 'error': ''}
 
 
 def load_tasks() -> list:
