@@ -10,6 +10,7 @@ const client = window.XiaomiPluginClient;
 const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
 let toastTimer = null, busy = false, scanData = null, trashData = null;
 let previewItems = [], previewIndex = 0, confirmCallback = null, copyPathText = '';
+let previewBlobUrl = '', pathDeleteRel = '', scopeOptions = [], activeScopeRow = null;
 
 function detectChannel() {
   const path = (window.location && window.location.pathname) || '';
@@ -133,6 +134,13 @@ function fmtTime(ms) {
   const d = new Date(Number(ms) > 1e12 ? Number(ms) : Number(ms) * 1000);
   return isNaN(d.getTime()) ? '—' : d.toLocaleString('zh-CN', { hour12: false });
 }
+function fmtDate(sec) {
+  if (!sec) return '日期未知';
+  const d = new Date(Number(sec) * 1000);
+  if (isNaN(d.getTime())) return '日期未知';
+  const p = n => String(n).padStart(2, '0');
+  return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate());
+}
 function showError(message) {
   const box = byId('error');
   box.textContent = message || '';
@@ -177,10 +185,12 @@ async function api(action, data) {
 function apiAsset(rel) {
   return new URL('api/' + rel, API_BASE).toString();
 }
-function openPathModal(rel, abs) {
+function openPathModal(rel, abs, allowDelete) {
   copyPathText = abs || '';
+  pathDeleteRel = allowDelete ? (rel || '') : '';
   byId('pathRel').textContent = rel || '—';
   byId('pathAbs').textContent = copyPathText || '—';
+  byId('btnDeleteFile').hidden = !allowDelete;
   byId('pathModal').hidden = false;
 }
 function openConfirm(title, text, callback) {
@@ -190,26 +200,61 @@ function openConfirm(title, text, callback) {
   confirmCallback = callback;
   byId('confirmModal').hidden = false;
 }
+function stopMedia() {
+  const body = byId('previewBody');
+  const media = body.querySelector('video, audio');
+  if (media) {
+    try { media.pause(); media.removeAttribute('src'); media.load(); } catch (_) {}
+  }
+  if (previewBlobUrl) {
+    URL.revokeObjectURL(previewBlobUrl);
+    previewBlobUrl = '';
+  }
+  body.innerHTML = '';
+}
+function closePreview() {
+  stopMedia();
+  byId('previewModal').hidden = true;
+}
 function openPreview(items, index) {
+  stopMedia();
   previewItems = items || [];
   previewIndex = Math.max(0, Math.min(index || 0, previewItems.length - 1));
-  renderPreview();
   byId('previewModal').hidden = false;
+  renderPreview();
 }
-function renderPreview() {
+async function renderPreview() {
   const item = previewItems[previewIndex];
   if (!item) return;
-  byId('previewTitle').textContent = item.displayPath || item.name || '预览';
+  stopMedia();
+  byId('previewTitle').textContent = item.name || item.displayPath || '预览';
   const body = byId('previewBody');
   const rel = item.displayPath || (item.trashName ? '.xmhub-trash/' + item.trashName : '');
+  const mediaUrl = apiAsset('media?path=' + encodeURIComponent(rel));
   if (item.isImage) {
-    body.innerHTML = '<img class="st-player" src="' + esc(apiAsset('thumb?path=' + encodeURIComponent(rel))) +
-      '" alt="" />';
-    byId('previewHint').textContent = '缩略图预览；原图路径：' + rel;
+    body.innerHTML = '<img class="st-player" src="' + esc(mediaUrl) + '" alt="" />';
+    byId('previewHint').textContent = '原图预览：' + rel;
   } else if (item.isVideo) {
-    body.innerHTML = '<video class="st-player" controls preload="metadata" src="' +
-      esc(apiAsset('media?path=' + encodeURIComponent(rel))) + '"></video>';
-    byId('previewHint').textContent = '视频按原文件流式播放；大文件拖动进度可能需要重新缓冲，不支持的格式请改用系统播放器。';
+    const sizeBytes = Number(item.sizeBytes || 0);
+    const limit = 200 * 1024 * 1024;
+    if (sizeBytes && sizeBytes <= limit) {
+      byId('previewHint').textContent = '正在加载视频以支持拖动快进…';
+      try {
+        const resp = await fetch(mediaUrl, { credentials: 'include', cache: 'no-store' });
+        if (!resp.ok) throw new Error('HTTP ' + resp.status);
+        const blob = await resp.blob();
+        previewBlobUrl = URL.createObjectURL(blob);
+        body.innerHTML = '<video class="st-player" controls preload="auto" src="' +
+          esc(previewBlobUrl) + '"></video>';
+        byId('previewHint').textContent = '已加载完整视频，可自由拖动快进；关闭弹窗将立即停止播放。';
+      } catch (exc) {
+        byId('previewHint').textContent = '加载失败：' + (exc.message || exc);
+      }
+    } else {
+      body.innerHTML = '<video class="st-player" controls preload="metadata" src="' +
+        esc(mediaUrl) + '"></video>';
+      byId('previewHint').textContent = '文件超过 200 MB，按原文件流式播放；受插件网关限制暂不支持拖动快进，关闭弹窗将立即停止播放。';
+    }
   } else {
     body.innerHTML = '<p class="hg-field-hint">该文件不支持预览。</p>';
     byId('previewHint').textContent = '';
@@ -259,29 +304,29 @@ function renderDup() {
   }
   byId('dupRows').innerHTML = groups.map((g, gi) => {
     const files = g.files || [];
-    const rel = g.displayPath || (files[0] && files[0].displayPath) || g.name || '';
     const cards = files.map((f, fi) => {
       const keep = f.path === g.suggestedKeep;
-      const thumb = f.isImage || f.isVideo
+      const checkbox = '<label class="st-thumb-check" title="勾选保留">' +
+        '<input type="checkbox" data-dup-keep="' + gi + '" data-dup-path="' + esc(f.path) + '"' +
+        (keep ? ' checked' : '') + ' /></label>';
+      const preview = f.isImage || f.isVideo
         ? '<button type="button" class="st-thumb" data-preview-group="' + gi + '" data-preview-index="' + fi + '">' +
           '<img loading="lazy" src="' + esc(apiAsset('thumb?path=' + encodeURIComponent(f.displayPath))) +
           '" alt="" onerror="this.style.display=\'none\'" />' +
           '<span class="st-thumb-label" style="display:none">' + (f.isVideo ? '视频' : '图片') + '</span></button>'
         : '<button type="button" class="st-thumb" data-preview-group="' + gi + '" data-preview-index="' + fi + '">' +
           '<span class="st-thumb-label">' + esc((f.name.split('.').pop() || '文件').toUpperCase()) + '</span></button>';
-      const parentDir = (f.displayPath || '').split('/').slice(0, -1).join('/') || '/';
-      return '<div class="st-card' + (keep ? ' is-keep' : '') + '">' + thumb +
-        '<div class="st-card-meta">' +
-        '<label><input type="checkbox" data-dup-keep="' + gi + '" data-dup-path="' + esc(f.path) + '"' +
-        (keep ? ' checked' : '') + ' /> 保留</label>' +
-        '<span class="st-card-path" title="' + esc(f.displayPath) + '">' + esc(shorten(parentDir, 18)) + '</span>' +
-        '</div><div class="st-card-path" title="' + esc(f.name) + '">' + esc(shorten(f.name, 24)) +
-        ' · ' + esc(fmtSize(f.size)) + '</div></div>';
+      return '<div class="st-card' + (keep ? ' is-keep' : '') + '">' +
+        '<div class="st-thumb-wrap">' + preview + checkbox + '</div>' +
+        '<div class="st-card-path" title="' + esc(f.displayPath) + '">' + esc(fmtSize(f.size)) +
+        ' · ' + esc(fmtDate(f.mtime)) + '</div>' +
+        '<button type="button" class="st-card-path-btn" data-open-path="' + esc(f.displayPath) +
+        '" title="' + esc(f.displayPath) + '">' + esc(shorten(f.displayPath, 30)) + '</button>' +
+        '</div>';
     }).join('');
     return '<div class="st-group" data-group="' + esc(g.id) + '">' +
       '<div class="st-group-head">' +
-      '<button type="button" class="st-path-btn" data-open-path="' + esc(rel) + '" title="' + esc(rel) + '">' +
-      esc(shorten(rel, 46)) + '</button>' +
+      '<span class="hg-field-hint">修改日期 ' + esc(fmtDate(g.mtime)) + '</span>' +
       '<span class="hg-field-hint">' + esc(g.count) + ' 项 · 每项 ' + esc(fmtSize(g.size)) + '</span>' +
       '<span class="st-spacer"></span>' +
       '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-smart-merge="' + gi + '">智能合并</button>' +
@@ -298,9 +343,9 @@ function renderLarge() {
     const name = f.name || disp.split('/').pop() || disp;
     return '<div class="st-large-row">' +
       '<span class="st-large-idx">' + (i + 1) + '.</span>' +
-      '<button type="button" class="st-large-name" data-open-path="' + esc(disp) + '" title="' + esc(name) + '">' +
+      '<button type="button" class="st-large-name" data-open-path="' + esc(disp) + '" data-allow-delete="1" title="' + esc(name) + '">' +
         esc(name) + '</button>' +
-      '<span class="st-large-dir" data-open-path="' + esc(disp) + '" title="' + esc(dir) + '">' +
+      '<span class="st-large-dir" data-open-path="' + esc(disp) + '" data-allow-delete="1" title="' + esc(dir) + '">' +
         esc(dir || '/') + '</span>' +
       '<span class="st-large-meta">' + esc(fmtSize(f.size)) + ' · ' + esc(fmtTime(f.mtime)) + '</span>' +
     '</div>';
@@ -369,7 +414,7 @@ async function refreshAll(force) {
   showError('');
   try {
     scanData = await api('scan', { force: Boolean(force) });
-    renderOverview(); renderDup(); renderLarge(); renderSmart();
+    renderOverview(); renderDup(); renderFiletypes(); renderLarge(); renderSmart();
     trashData = await api('trash', {});
     renderTrash();
     await renderOperations();
@@ -399,30 +444,79 @@ async function movePaths(paths, groupId, message) {
     await refreshAll(true);
   } catch (exc) { notify(exc.message || '移动失败', true); }
 }
+function addScopeRow(value) {
+  const host = byId('scopeRows');
+  const row = doc.createElement('div');
+  row.className = 'st-scope-row';
+  row.innerHTML = '<input class="hg-input" type="text" data-scope-row placeholder="相对路径，如 ISCSI/备份/2026" value="' +
+    esc(value || '') + '" />' +
+    '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-scope-browse title="从目录中选择">选择</button>' +
+    '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-scope-remove title="删除此行">-</button>';
+  host.appendChild(row);
+}
+function renderDirOptions() {
+  const q = (byId('dirFilter').value || '').trim().toLowerCase();
+  const list = scopeOptions.filter(name => !q || name.toLowerCase().indexOf(q) >= 0);
+  byId('dirOptions').innerHTML = list.length
+    ? list.slice(0, 200).map(name =>
+      '<div class="st-dir-item"><span class="st-dir-name" title="' + esc(name) + '">' +
+      esc(shorten(name, 60)) + '</span>' +
+      '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-dir-pick="' +
+      esc(name) + '">填入</button></div>').join('')
+    : '<p class="hg-field-hint">没有匹配的目录，可直接在输入框填写相对路径。</p>';
+}
+function openDirModal() {
+  byId('dirFilter').value = '';
+  renderDirOptions();
+  byId('dirModal').hidden = false;
+}
 async function openScopeModal() {
   try {
     const st = await api('get_scope');
     const current = (st.roots || []).filter(r => r !== st.default)
       .map(r => r.slice((st.default || '').length).replace(/\/$/, ''));
-    byId('scopeInput').value = current.join('\n');
-    const options = st.options || [];
-    byId('scopeOptions').innerHTML = options.length
-      ? options.slice(0, 60).map(name =>
-        '<div class="st-row"><span>' + esc(shorten(name, 50)) + '</span><span>' +
-        '<button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-scope-pick="' +
-        esc(name) + '">追加</button></span></div>').join('')
-      : '<p class="hg-field-hint">未读取到用户数据目录列表，可直接输入相对路径。</p>';
+    scopeOptions = st.options || [];
+    byId('scopeRows').innerHTML = '';
+    (current.length ? current : ['']).forEach(addScopeRow);
     byId('scopeModal').hidden = false;
   } catch (exc) { notify(exc.message || '读取范围失败', true); }
 }
 async function saveScope() {
-  const picked = byId('scopeInput').value.split('\n').map(s => s.trim()).filter(Boolean);
+  const picked = Array.from(doc.querySelectorAll('[data-scope-row]'))
+    .map(el => el.value.trim()).filter(Boolean);
   try {
     await api('set_scope', { subdirs: picked });
     byId('scopeModal').hidden = true;
     notify(picked.length ? '已限定到 ' + picked.length + ' 个目录' : '已恢复扫描全部用户数据');
     await refreshAll(true);
   } catch (exc) { notify(exc.message || '保存范围失败', true); }
+}
+function renderFiletypes() {
+  const ft = (scanData && scanData.filetypes) || {};
+  const defs = ft.presetDefs || {};
+  const presets = ft.presets || [];
+  byId('ftPresets').innerHTML = Object.keys(defs).map(key => {
+    const def = defs[key];
+    const checked = presets.indexOf(key) >= 0;
+    return '<div class="hg-plugin-info-row"><span>' +
+      '<label style="display:flex;align-items:center;gap:8px;cursor:pointer">' +
+      '<input type="checkbox" data-ft-preset="' + esc(key) + '"' + (checked ? ' checked' : '') + ' /> ' +
+      '<strong>' + esc(def.label) + '</strong></label></span>' +
+      '<span style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-size:11px" title="' + esc(def.exts.map(e => '*.' + e).join('; ')) + '">' +
+      esc(def.exts.slice(0, 8).map(e => '*.' + e).join(' ')) + ' 等 ' + def.exts.length + ' 种</span></div>';
+  }).join('');
+  byId('ftCustom').value = (ft.custom || []).map(e => '*.' + e).join(';');
+  byId('ftPill').textContent = (ft.exts || []).length + ' 种后缀参与查重';
+}
+async function saveFiletypes() {
+  const presets = Array.from(doc.querySelectorAll('[data-ft-preset]:checked'))
+    .map(el => el.getAttribute('data-ft-preset'));
+  const custom = byId('ftCustom').value.trim();
+  try {
+    await api('set_filetypes', { presets: presets, custom: custom });
+    notify('查重文件类型已保存，正在重新扫描');
+    await refreshAll(true);
+  } catch (exc) { notify(exc.message || '保存文件类型失败', true); }
 }
 function selectedTrashIds() {
   return Array.from(doc.querySelectorAll('[data-trash-id]:checked')).map(el => el.getAttribute('data-trash-id'));
@@ -431,13 +525,15 @@ function bindEvents() {
   doc.addEventListener('click', async ev => {
     const closer = ev.target.closest('[data-modal-close]');
     if (closer) {
-      const modal = byId(closer.getAttribute('data-modal-close'));
-      if (modal) modal.hidden = true;
-      if (closer.getAttribute('data-modal-close') === 'confirmModal') confirmCallback = null;
+      const id = closer.getAttribute('data-modal-close');
+      if (id === 'previewModal') closePreview();
+      else byId(id).hidden = true;
+      if (id === 'confirmModal') confirmCallback = null;
       return;
     }
     if (ev.target.classList && ev.target.classList.contains('hg-modal-overlay')) {
-      ev.target.hidden = true;
+      if (ev.target.id === 'previewModal') closePreview();
+      else ev.target.hidden = true;
       if (ev.target.id === 'confirmModal') confirmCallback = null;
       return;
     }
@@ -447,16 +543,27 @@ function bindEvents() {
     if (pathBtn) {
       const rel = pathBtn.getAttribute('data-open-path');
       const base = (scanData && scanData.scope && scanData.scope.default) || '';
-      openPathModal(rel, base + rel.replace(/^\//, ''));
+      openPathModal(rel, base + rel.replace(/^\//, ''), pathBtn.hasAttribute('data-allow-delete'));
       return;
     }
-    const pick = ev.target.closest('[data-scope-pick]');
-    if (pick) {
-      const box = byId('scopeInput');
-      const lines = box.value.split('\n').map(s => s.trim()).filter(Boolean);
-      const name = pick.getAttribute('data-scope-pick');
-      if (lines.indexOf(name) < 0) lines.push(name);
-      box.value = lines.join('\n');
+    const browse = ev.target.closest('[data-scope-browse]');
+    if (browse) {
+      activeScopeRow = browse.closest('.st-scope-row').querySelector('[data-scope-row]');
+      openDirModal();
+      return;
+    }
+    const removeRow = ev.target.closest('[data-scope-remove]');
+    if (removeRow) {
+      const row = removeRow.closest('.st-scope-row');
+      const host = byId('scopeRows');
+      if (host.children.length > 1) row.remove();
+      else row.querySelector('[data-scope-row]').value = '';
+      return;
+    }
+    const dirPick = ev.target.closest('[data-dir-pick]');
+    if (dirPick) {
+      if (activeScopeRow) activeScopeRow.value = dirPick.getAttribute('data-dir-pick');
+      byId('dirModal').hidden = true;
       return;
     }
     const prev = ev.target.closest('[data-preview-group]');
@@ -490,13 +597,28 @@ function bindEvents() {
   });
   byId('refresh').addEventListener('click', () => refreshAll(true));
   byId('btnScope').addEventListener('click', () => openScopeModal());
+  byId('btnScopeAdd').addEventListener('click', () => addScopeRow(''));
   byId('scopeCancel').addEventListener('click', () => { byId('scopeModal').hidden = true; });
   byId('scopeSave').addEventListener('click', () => saveScope());
+  byId('dirFilter').addEventListener('input', renderDirOptions);
+  byId('btnSaveFiletypes').addEventListener('click', () => saveFiletypes());
   byId('btnPathClose').addEventListener('click', () => { byId('pathModal').hidden = true; });
   byId('btnCopyPath').addEventListener('click', () => {
     if (navigator.clipboard && copyPathText) navigator.clipboard.writeText(copyPathText).then(() => notify('已复制绝对路径'));
   });
-  byId('btnPreviewClose').addEventListener('click', () => { byId('previewModal').hidden = true; });
+  byId('btnDeleteFile').addEventListener('click', () => {
+    if (!pathDeleteRel) return;
+    const rel = pathDeleteRel;
+    openConfirm('删除文件', '将永久删除「' + rel + '」，此操作不可恢复且不会进入回收站。', async () => {
+      try {
+        const res = await api('delete_file', { path: rel });
+        byId('pathModal').hidden = true;
+        notify('已删除 ' + res.deleted);
+        await refreshAll(true);
+      } catch (exc) { notify(exc.message || '删除失败', true); }
+    });
+  });
+  byId('btnPreviewClose').addEventListener('click', closePreview);
   byId('btnPreviewPrev').addEventListener('click', () => { previewIndex = Math.max(0, previewIndex - 1); renderPreview(); });
   byId('btnPreviewNext').addEventListener('click', () => { previewIndex = Math.min(previewItems.length - 1, previewIndex + 1); renderPreview(); });
   byId('btnRestore').addEventListener('click', async () => {

@@ -130,6 +130,11 @@ def _dispatch(action, owner, data):
                 'options': engine.scope_options(owner)}
     if action == 'set_scope':
         return engine.save_scope(owner, data.get('subdirs') or [])
+    if action == 'get_filetypes':
+        return {'ok': True, 'filetypes': engine.read_filetypes(owner)}
+    if action == 'set_filetypes':
+        return engine.save_filetypes(owner, data.get('presets') or [],
+                                     data.get('custom') or '')
     if action == 'scan':
         return engine.scan(owner, bool(data.get('force')))
     if action == 'duplicates':
@@ -151,6 +156,8 @@ def _dispatch(action, owner, data):
     if action == 'purge':
         return engine.purge_from_trash(owner, data.get('ids') or [],
                                        bool(data.get('confirm')))
+    if action == 'delete_file':
+        return engine.delete_file(owner, str(data.get('path') or ''))
     if action == 'operations':
         path = engine.STATE / ('operations-%s.jsonl' % owner)
         rows = []
@@ -191,7 +198,8 @@ def application(environ, start_response):
                 return _serve_media(environ, start_response, owner)
             except (ValueError, OSError) as exc:
                 return _respond(start_response, '404 Not Found', {'ok': False, 'error': str(exc)})
-        if action not in {'status', 'get_scope', 'scan', 'duplicates', 'largest', 'trash', 'smart', 'operations'}:
+        if action not in {'status', 'get_scope', 'get_filetypes', 'scan', 'duplicates',
+                          'largest', 'trash', 'smart', 'operations'}:
             return _respond(start_response, '405 Method Not Allowed', {'ok': False, 'error': 'Use POST'})
         data = {}
     elif method == 'POST':

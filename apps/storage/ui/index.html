@@ -48,6 +48,17 @@
     .st-card-meta{display:flex;align-items:center;gap:6px;margin-top:8px;min-width:0;font-size:12px}
     .st-card-meta label{display:flex;align-items:center;gap:4px;flex:0 0 auto;cursor:pointer}
     .st-card-path{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text-muted);font-size:11px}
+    .st-thumb-wrap{position:relative;width:100%;height:92px;cursor:pointer}
+    .st-thumb-check{position:absolute;top:7px;left:7px;z-index:2;width:22px;height:22px;padding:0;margin:0;border-radius:6px;background:var(--surface-glass-3);border:1px solid var(--border-hairline);display:flex;align-items:center;justify-content:center;cursor:pointer}
+    .st-thumb-check input{margin:0;cursor:pointer}
+    .st-card-path-btn{display:block;width:100%;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:left;border:0;padding:3px 0;background:transparent;color:var(--text-muted);font-size:11px;cursor:pointer}
+    .st-card-path-btn:hover{color:var(--text-primary)}
+    .st-scope-row{display:flex;align-items:center;gap:6px;min-width:0;margin-bottom:8px}
+    .st-scope-row .hg-input{flex:1 1 auto;min-width:0}
+    .st-scope-row .hg-btn{flex:0 0 auto;min-width:32px;padding:5px 8px}
+    .st-dir-item{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:6px 8px;border-radius:8px;min-width:0}
+    .st-dir-item:hover{background:var(--surface-recessed)}
+    .st-dir-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
     .st-actions{display:flex;justify-content:flex-end;gap:8px;margin-top:10px;flex-wrap:wrap}
     .st-modal-card{width:min(100%,560px);padding:16px;overflow:auto;background:var(--surface-glass-3);color:var(--text-primary)}
     .st-modal-preview{width:min(100%,760px);max-width:min(100%,760px)}
@@ -85,6 +96,7 @@
             <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="存储治理功能页签">
               <button type="button" class="hg-segmented-btn is-active" data-page="overview" role="tab" aria-current="page">概览</button>
               <button type="button" class="hg-segmented-btn" data-page="dup" role="tab">重复文件</button>
+              <button type="button" class="hg-segmented-btn" data-page="filetypes" role="tab">查重文件类型</button>
               <button type="button" class="hg-segmented-btn" data-page="large" role="tab">大文件</button>
               <button type="button" class="hg-segmented-btn" data-page="trash" role="tab">回收站</button>
               <button type="button" class="hg-segmented-btn" data-page="smart" role="tab">硬盘健康</button>
@@ -118,7 +130,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">按文件类型占用</h2></div>
               <div id="ovTypes" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.3.0 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-dup" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -128,11 +140,34 @@
                 <span id="dupPill" class="hg-dm-status-pill hg-pill-neutral">读取中</span>
               </div>
               <div class="hg-wb-toolbar">
-                <span id="dupHint" class="hg-field-hint">路径相对用户数据目录显示，点击路径可查看完整路径。</span>
+                <span id="dupHint" class="hg-field-hint">勾选框位于预览左上角，点击预览打开媒体窗口；点击卡片下方路径查看相对与绝对路径。</span>
               </div>
               <div id="dupRows" class="st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.3.0 · 存储与重复文件治理</footer>
+          </section>
+
+          <section id="page-filetypes" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">查重文件类型</h2><p class="hg-plugin-kicker">选择预设类别或补充自定义后缀，保存后立即按新类型重新查重</p></div>
+                <span id="ftPill" class="hg-dm-status-pill hg-pill-neutral">读取中</span>
+              </div>
+              <div class="hg-modal-body" style="padding:0">
+                <div class="hg-field-label">预设类别</div>
+                <div id="ftPresets" class="hg-plugin-info-list"></div>
+                <div style="margin-top:14px">
+                  <label class="hg-field-label" for="ftCustom">自定义后缀（英文分号 ; 分隔，如 *.txt;*.md）</label>
+                  <input id="ftCustom" class="hg-input" type="text" placeholder="*.txt;*.md;*.pdf" />
+                  <p class="hg-field-hint">只填写后缀即可，带不带星号都支持；系统目录与用户数据目录之外的文件始终排除。</p>
+                </div>
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint">至少保留一类预设或填写一个自定义后缀。</span>
+                  <button id="btnSaveFiletypes" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存文件类型</button>
+                </div>
+              </div>
+            </section>
+            <footer class="hg-plugin-kicker" id="filetypesVersion">插件版本 0.3.0 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-large" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -140,7 +175,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">大文件排行</h2></div>
               <div id="largeRows" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.3.0 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-trash" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -164,7 +199,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">操作记录</h2></div>
               <div id="opList" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.3.0 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-smart" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -172,13 +207,13 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">硬盘健康</h2></div>
               <div id="smartRows" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="smartVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="smartVersion">插件版本 0.3.0 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.2.4 · 用户数据治理版</p></div>
+                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.3.0 · 用户数据治理版</p></div>
               </div>
               <div class="hg-modal-body" style="padding:0">
                 <p><strong>范围</strong>：所有统计、预览与文件操作严格限定在机主数据目录 <code>/home/机主ID/pool0/data/</code> 及其子目录，系统目录一律排除。</p>
@@ -187,7 +222,7 @@
                 <p><strong>缩略图与预览</strong>：图片和视频缩略图按需由 ffmpeg 生成并缓存；点击缩略图可在弹窗中预览图片或视频。</p>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.2.4 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.3.0 · 存储与重复文件治理</footer>
           </section>
         </main>
       </div>
@@ -202,12 +237,34 @@
             <button id="scopeCancel" class="hg-modal-close-btn" type="button" aria-label="关闭">×</button>
           </div>
           <div class="hg-modal-body">
-            <textarea id="scopeInput" class="hg-input" rows="5" placeholder="例如 ISCSI 或 ISCSI/备份/2026"></textarea>
-            <div id="scopeOptions" class="hg-plugin-info-list st-scroller" style="margin-top:10px;max-height:180px"></div>
+            <div id="scopeRows"></div>
+            <div class="hg-wb-toolbar" style="margin-top:6px">
+              <button id="btnScopeAdd" class="hg-btn hg-btn-glass hg-btn-sm" type="button">+ 新增一行</button>
+              <span class="hg-field-hint">全部留空表示扫描全部用户数据；点击「选择」可从目录中挑选。</span>
+            </div>
           </div>
           <div class="hg-modal-footer">
             <button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-modal-close="scopeModal">取消</button>
             <button id="scopeSave" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存范围</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="dirModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog st-modal-card" role="dialog" aria-modal="true" aria-labelledby="dirTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="dirTitle" class="hg-modal-title">选择目录</h2>
+              <p class="hg-modal-subtitle">以用户数据目录为根的相对路径，点击目录填入当前行</p>
+            </div>
+            <button class="hg-modal-close-btn" type="button" data-modal-close="dirModal" aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <input id="dirFilter" class="hg-input" type="search" placeholder="筛选目录名" />
+            <div id="dirOptions" class="hg-plugin-info-list st-scroller" style="margin-top:10px;max-height:220px"></div>
+          </div>
+          <div class="hg-modal-footer">
+            <button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-modal-close="dirModal">关闭</button>
           </div>
         </div>
       </div>
@@ -228,6 +285,7 @@
             <div id="pathAbs" class="st-fullpath"></div>
           </div>
           <div class="hg-modal-footer">
+            <button id="btnDeleteFile" class="hg-btn hg-btn-glass hg-btn-sm" type="button" hidden>删除此文件</button>
             <button id="btnCopyPath" class="hg-btn hg-btn-glass hg-btn-sm" type="button">复制绝对路径</button>
             <button class="hg-btn hg-btn-primary hg-btn-sm" type="button" data-modal-close="pathModal">关闭</button>
           </div>
@@ -281,6 +339,6 @@
     </div>
     </div>
   </div>
-  <script src="app.js?v=0.2.4" defer></script>
+  <script src="app.js?v=0.3.0" defer></script>
 </body>
 </html>

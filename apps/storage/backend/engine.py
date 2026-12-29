@@ -18,7 +18,7 @@ import subprocess
 import time
 from pathlib import Path
 
-VERSION = '0.2.4'
+VERSION = '0.3.0'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
@@ -34,6 +34,10 @@ THUMB_WIDTH = 240
 
 IMAGE_EXTS = {'jpg', 'jpeg', 'png', 'gif', 'webp', 'bmp', 'heic', 'heif', 'avif', 'svg', 'tif', 'tiff'}
 VIDEO_EXTS = {'mp4', 'mov', 'mkv', 'avi', 'm4v', 'webm', 'ts', 'm2ts', 'flv', 'wmv', '3gp', 'mpg', 'mpeg'}
+PRESET_FILETYPES = {
+    'image': {'label': '图片', 'exts': sorted(IMAGE_EXTS)},
+    'video': {'label': '视频', 'exts': sorted(VIDEO_EXTS)},
+}
 MIME_TYPES = {
     'jpg': 'image/jpeg', 'jpeg': 'image/jpeg', 'png': 'image/png', 'gif': 'image/gif',
     'webp': 'image/webp', 'bmp': 'image/bmp', 'svg': 'image/svg+xml', 'avif': 'image/avif',
@@ -123,6 +127,65 @@ def smart_keep(files: list) -> str:
     return sorted(files, key=score)[0].get('path', '') if files else ''
 
 
+def filetypes_file(owner: str) -> Path:
+    return STATE / ('filetypes-%s.json' % owner)
+
+
+def read_filetypes(owner: str) -> dict:
+    """返回查重文件类型配置；默认勾选图片与视频。"""
+    presets = ['image', 'video']
+    custom = []
+    updated = 0
+    path = filetypes_file(owner)
+    if path.is_file():
+        try:
+            raw = json.loads(path.read_text(encoding='utf-8'))
+            if isinstance(raw, dict):
+                if isinstance(raw.get('presets'), list):
+                    presets = [p for p in raw['presets'] if p in PRESET_FILETYPES]
+                if isinstance(raw.get('custom'), list):
+                    custom = sorted({str(x).strip().lower().lstrip('*.')
+                                     for x in raw['custom']
+                                     if re.fullmatch(r'[a-z0-9]{1,12}', str(x).strip().lower().lstrip('*.'))})
+                updated = int(raw.get('updatedAt') or 0)
+        except (OSError, ValueError):
+            pass
+    exts = set(custom)
+    for key in presets:
+        exts.update(PRESET_FILETYPES[key]['exts'])
+    return {
+        'presets': presets, 'custom': custom, 'exts': sorted(exts),
+        'presetDefs': {k: {'label': v['label'], 'exts': v['exts']}
+                       for k, v in PRESET_FILETYPES.items()},
+        'updatedAt': updated,
+    }
+
+
+def save_filetypes(owner: str, presets: list, custom_text: str = '') -> dict:
+    if not USER_RE.fullmatch(owner):
+        raise ValueError('无效机主标识')
+    if not isinstance(presets, list):
+        raise ValueError('预设类型格式不正确')
+    clean_presets = sorted({str(p).strip() for p in presets if str(p).strip() in PRESET_FILETYPES})
+    text = str(custom_text or '')
+    pieces = [p.strip() for p in text.replace('，', ';').split(';') if p.strip()]
+    custom = []
+    for piece in pieces:
+        ext = piece.lower().lstrip('*.').strip()
+        if not re.fullmatch(r'[a-z0-9]{1,12}', ext):
+            raise ValueError('自定义后缀格式不正确，请用英文分号分隔，如 *.txt;*.md：%s' % piece)
+        custom.append(ext)
+    custom = sorted(set(custom))
+    if not clean_presets and not custom:
+        raise ValueError('请至少选择一类预设或填写自定义后缀')
+    STATE.mkdir(parents=True, exist_ok=True)
+    filetypes_file(owner).write_text(json.dumps({
+        'presets': clean_presets, 'custom': custom, 'updatedAt': int(time.time()),
+    }, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    log('filetypes updated for %s presets=%s custom=%s' % (owner, ','.join(clean_presets), ','.join(custom)))
+    return {'ok': True, 'filetypes': read_filetypes(owner)}
+
+
 def scope_file(owner: str) -> Path:
     return STATE / ('scope-%s.json' % owner)
 
@@ -199,7 +262,7 @@ def scope_options(owner: str) -> list:
         if not exists:
             return []
         rows = conn.execute(
-            'SELECT id FROM %s WHERE (mode & 61440)=40960 AND substr(name,1,1)!=? LIMIT 500'
+            'SELECT id FROM %s WHERE (mode & 61440)=16384 AND substr(name,1,1)!=? LIMIT 500'
             % table, ('.',)).fetchall()
         out = set()
         for (fid,) in rows:
@@ -294,9 +357,11 @@ def capacity() -> list:
     return rows
 
 
-def duplicates(owner: str, roots: list, limit: int = 30) -> dict:
+def duplicates(owner: str, roots: list, limit: int = 30, allowed_exts: set = None) -> dict:
     if not USER_RE.fullmatch(owner):
         return {'groups': [], 'reclaimable': 0, 'available': False}
+    if allowed_exts is None:
+        allowed_exts = set(read_filetypes(owner)['exts'])
     conn = _ro_conn(DUP_DB)
     if conn is None:
         return {'groups': [], 'reclaimable': 0, 'available': False}
@@ -324,11 +389,14 @@ def duplicates(owner: str, roots: list, limit: int = 30) -> dict:
             for p, s, m in rows:
                 if not _in_scope(p, roots):
                     continue
+                ext = Path(p).suffix.lower().lstrip('.')
+                if ext not in allowed_exts:
+                    continue
                 kind = file_kind(p)
                 rel = display_path(p, owner)
                 kept.append({
                     'path': p, 'displayPath': rel, 'name': Path(p).name,
-                    'size': _fmt_size(s), 'mtime': _fmt_size(m),
+                    'size': _fmt_size(s), 'sizeBytes': int(s or 0), 'mtime': int(m or 0),
                     'kind': kind, 'isImage': kind == 'image', 'isVideo': kind == 'video',
                     'thumbUrl': 'api/thumb?path=' + rel if kind != 'file' else '',
                     'mediaUrl': 'api/media?path=' + rel if kind != 'file' else '',
@@ -346,6 +414,7 @@ def duplicates(owner: str, roots: list, limit: int = 30) -> dict:
                 'name': name or '',
                 'displayPath': rep['displayPath'],
                 'representative': rep['path'],
+                'mtime': rep['mtime'],
                 'suggestedKeep': smart_keep(kept),
                 'files': kept[:20],
             })
@@ -412,6 +481,7 @@ def largest_files(owner: str, roots: list, limit: int = 20) -> dict:
                 'displayPath': disp,
                 'displayDir': dir_part or '/',
                 'size': _fmt_size(size),
+                'sizeBytes': int(size or 0),
                 'suffix': (suffix or '').lower(),
                 'mtime': int(msec or 0),
             })
@@ -533,6 +603,22 @@ def plugin_trash_items(owner: str) -> list:
         })
     out.sort(key=lambda x: x['deletedAt'], reverse=True)
     return out
+
+
+def delete_file(owner: str, value: str) -> dict:
+    """永久删除单个用户数据文件（需前端二次确认），并记录审计日志。"""
+    if not USER_RE.fullmatch(owner):
+        raise ValueError('无效机主标识')
+    full, rel = resolve_user_path(owner, value)
+    if not _in_scope(str(full), read_scope(owner)):
+        raise ValueError('该文件不在当前扫描范围内')
+    if not full.is_file():
+        raise ValueError('文件不存在或已移除')
+    size = full.stat().st_size
+    full.unlink()
+    audit(owner, 'delete_file', {'path': rel, 'size': size}, True)
+    log('deleted file %s size=%d' % (rel, size))
+    return {'ok': True, 'deleted': rel, 'size': size}
 
 
 def move_to_trash(owner: str, paths: list, group_id: str = '') -> dict:
@@ -735,6 +821,7 @@ def scan(owner: str, force: bool = False) -> dict:
     if not USER_RE.fullmatch(owner):
         raise ValueError('无效机主标识')
     roots = read_scope(owner)
+    ft = read_filetypes(owner)
     STATE.mkdir(parents=True, exist_ok=True)
     cache = STATE / ('cache-%s.json' % owner)
     now = int(time.time())
@@ -742,7 +829,8 @@ def scan(owner: str, force: bool = False) -> dict:
         try:
             data = json.loads(cache.read_text(encoding='utf-8'))
             if (now - int(data.get('generatedAt', 0)) < CACHE_TTL and
-                    data.get('scope', {}).get('roots') == roots):
+                    data.get('scope', {}).get('roots') == roots and
+                    data.get('filetypes', {}).get('updatedAt') == ft['updatedAt']):
                 return data
         except (OSError, ValueError):
             pass
@@ -755,6 +843,7 @@ def scan(owner: str, force: bool = False) -> dict:
         'generatedAt': now,
         'scope': {'roots': roots, 'default': base, 'subdirs': subdirs,
                   'options': scope_options(owner)},
+        'filetypes': ft,
         'capacity': capacity(),
         'duplicates': duplicates(owner, roots),
         'largest': largest_files(owner, roots),

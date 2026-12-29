@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = '0.2.2'
+VERSION = '0.2.3'
 BASE = Path('/data/backup/plugins/events')
 STATE = BASE / 'state'
 CONFIG_FILE = STATE / 'config.json'
@@ -31,13 +31,13 @@ SMART_DB = Path('/etc/nas/smart.db')
 EVENT_DB = Path('/nas/sys/msgcenter/event.db')
 
 CACHE_TTL = 60
-LOG_TAIL_BYTES = 2 * 1024 * 1024
-LOG_MAX_LINES = 6000
-MAX_EVENTS = 300
+LOG_TAIL_BYTES = 8 * 1024 * 1024
+LOG_MAX_LINES = 30000
+MAX_EVENTS = 500
 
 DEFAULTS = {
-    'minLevel': 'WARNING',
-    'dedupMinutes': 60,
+    'minLevel': 'INFO',
+    'dedupMinutes': 10,
     'quietEnabled': False,
     'quietStart': '23:00',
     'quietEnd': '07:00',
@@ -395,7 +395,8 @@ def collect_log_events(cfg: dict, now_ts: int) -> list[dict]:
                 effective = 'INFO'
                 break
         category, summary = classify(tag, text)
-        key = (tag, effective, _normalize(text))
+        # 保留原始消息特征分组：不同设备/接口的同类告警分别呈现，完全相同内容仍合并计数
+        key = (tag, effective, text[:240])
         item = grouped.get(key)
         if item is None:
             grouped[key] = {

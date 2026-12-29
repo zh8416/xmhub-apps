@@ -189,7 +189,7 @@ function renderOverview(data) {
     '<div class="hg-plugin-info-row ev-pick-category" data-category="' + esc(cat) + '" style="cursor:pointer">' +
     '<span>' + esc(cat) + '</span><span><strong>' + esc(s.byCategory[cat]) + '</strong> 条 →</span></div>').join('')
     : '<p class="hg-field-hint">当前没有活跃告警分类。</p>';
-  const alerts = (data.events || []).filter(e => e.active).slice(0, 8);
+  const alerts = (data.events || []).filter(e => e.active).slice(0, 20);
   byId('ovAlerts').innerHTML = alerts.length ? alerts.map(alertRow).join('')
     : '<p class="hg-field-hint">当前筛选条件下没有活跃告警，系统状态平稳。</p>';
 }
@@ -362,7 +362,7 @@ async function applyFilter() {
       source: byId('filterSource').value,
       category: byId('filterCategory').value,
       q: byId('filterQuery').value.trim(),
-      limit: 120,
+      limit: 300,
     });
     const sel = byId('filterCategory');
     const current = sel.value;
