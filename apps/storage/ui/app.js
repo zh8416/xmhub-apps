@@ -283,8 +283,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   const full = body.querySelector('.st-vp-full');
   const p = { token, video, seek, timeEl, total, offset: 0, segmentDuration: 0,
               seeking: false, wasPlaying: false, small, blobUrl: '',
-              controller: null, busy: false, src, key, rel,
-              nextBlob: null, prefetching: false };
+              controller: null, busy: false, src, key, rel, streamingFull: false };
   videoPlayer = p;
 
   const bar = body.querySelector('.st-vp-bar');
@@ -331,101 +330,53 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       video.play().catch(() => {});
     });
   }
+  function applySource(url, offset, autoplay, streamingFull) {
+    if (videoPlayer !== p) return;
+    p.offset = offset;
+    p.streamingFull = Boolean(streamingFull);
+    video.src = url;
+    safePlay(autoplay);
+  }
   function applyBlob(blob, offset, autoplay) {
     if (videoPlayer !== p) return;
     if (p.blobUrl) URL.revokeObjectURL(p.blobUrl);
     p.blobUrl = URL.createObjectURL(blob);
-    p.offset = offset;
-    video.src = p.blobUrl;
-    video.load();
-    safePlay(autoplay);
+    applySource(p.blobUrl, offset, autoplay, true);
   }
   function segmentUrl(target) {
     const qs = p.key ? ('key=' + encodeURIComponent(p.key)) : ('path=' + encodeURIComponent(p.rel));
     return apiAsset('segment?' + qs + '&start=' + encodeURIComponent(Math.max(0, target).toFixed(2)));
   }
-  async function prefetchNext() {
-    if (videoPlayer !== p || small || p.busy || p.prefetching || p.nextBlob ||
-        p.segmentDuration <= 0 || p.total <= 0) return;
-    const nextOffset = p.offset + p.segmentDuration;
-    if (nextOffset >= p.total - 1) return;
-    p.prefetching = true;
-    try {
-      const resp = await fetch(segmentUrl(nextOffset), { credentials: 'include', cache: 'no-store' });
-      if (!resp.ok) return;
-      const segDur = Number(resp.headers.get('X-Video-Duration') || 0);
-      const blob = await resp.blob();
-      if (token !== previewToken || videoPlayer !== p) return;
-      p.nextBlob = { blob, offset: nextOffset, segDur: segDur || p.segmentDuration };
-    } catch (_) {} finally {
-      p.prefetching = false;
-    }
-  }
-  async function loadSegment(target, autoplay) {
-    if (p.busy || videoPlayer !== p) return;
-    p.busy = true;
-    p.seeking = true;
-    p.nextBlob = null;
-    video.pause();
+  // 大文件顺序播放直接流式读取原片，不切段；仅在拖动定位或长段播完时请求一次长片段
+  function loadSegment(target, autoplay) {
+    if (videoPlayer !== p) return;
+    p.seeking = false;
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(target / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
-    if (p.controller) p.controller.abort();
-    p.controller = new AbortController();
-    const url = segmentUrl(target);
-    try {
-      const resp = await fetch(url, { credentials: 'include', cache: 'no-store', signal: p.controller.signal });
-      if (!resp.ok) throw new Error('HTTP ' + resp.status);
-      const segDur = Number(resp.headers.get('X-Video-Duration') || 0);
-      const blob = await resp.blob();
-      if (token !== previewToken || videoPlayer !== p) return;
-      if (segDur > 0) p.segmentDuration = segDur;
-      applyBlob(blob, target, autoplay);
-      p.seeking = false;
-      updateProgress();
-    } catch (exc) {
-      if ((exc && exc.name === 'AbortError') || token !== previewToken || videoPlayer !== p) return;
-      p.seeking = false;
-      updateProgress();
-      hint.textContent = '片段加载失败：' + (exc.message || exc);
-    } finally {
-      p.busy = false;
-    }
+    hint.textContent = modeLabel + ' · 正在定位到 ' + fmtDuration(target) + '…';
+    applySource(segmentUrl(target), target, autoplay, false);
   }
-  video.addEventListener('timeupdate', () => {
+  video.addEventListener('timeupdate', updateProgress);
+  video.addEventListener('loadedmetadata', () => {
+    if (video.duration && isFinite(video.duration)) p.segmentDuration = video.duration;
+    fitStage();
     updateProgress();
-    if (!p.seeking && !small && p.segmentDuration > 0 &&
-        video.currentTime >= p.segmentDuration - 2.5) prefetchNext();
+    if (!p.streamingFull) hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
+      '；关闭弹窗将立即停止播放。';
   });
-  video.addEventListener('loadedmetadata', () => { fitStage(); updateProgress(); });
   video.addEventListener('ended', () => {
     if (videoPlayer !== p || small || p.total <= 0) return;
-    const next = p.nextBlob;
     const cur = p.offset + (video.currentTime || 0);
-    if (next && next.offset >= cur - 1) {
-      p.nextBlob = null;
-      p.segmentDuration = next.segDur || p.segmentDuration;
-      applyBlob(next.blob, next.offset, true);
-      p.seeking = false;
-      updateProgress();
-      prefetchNext();
-    } else if (cur < p.total - 2) {
-      loadSegment(cur, true);
-    }
+    if (cur < p.total - 2) loadSegment(cur, true);
   });
   function seekBy(delta) {
     const cur = p.offset + (video.currentTime || 0);
     const target = Math.max(0, Math.min(p.total > 0 ? p.total : cur + delta, cur + delta));
     const autoplay = !video.paused;
-    if (small || (p.segmentDuration > 0 &&
-                  target >= p.offset - 0.5 && target <= p.offset + p.segmentDuration - 0.3)) {
+    if (small && video.src) {
       p.seeking = false;
-      if (video.src) {
-        video.currentTime = small ? target : Math.max(0, target - p.offset);
-        safePlay(autoplay);
-      } else {
-        loadSegment(target, autoplay);
-        return;
-      }
+      video.currentTime = target;
+      safePlay(autoplay);
       updateProgress();
     } else {
       loadSegment(target, autoplay);
@@ -457,16 +408,10 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     if (videoPlayer !== p || p.total <= 0) return;
     const target = Number(seek.value) / 1000 * p.total;
     const autoplay = p.wasPlaying;
-    if (small || (p.segmentDuration > 0 &&
-                  target >= p.offset - 0.5 && target <= p.offset + p.segmentDuration - 0.3)) {
+    if (small && video.src) {
       p.seeking = false;
-      if (video.src) {
-        video.currentTime = small ? target : Math.max(0, target - p.offset);
-        safePlay(autoplay);
-      } else {
-        loadSegment(target, autoplay);
-        return;
-      }
+      video.currentTime = target;
+      safePlay(autoplay);
       updateProgress();
     } else {
       loadSegment(target, autoplay);
@@ -512,7 +457,9 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
         hint.textContent = '加载失败：' + (exc.message || exc);
       });
   } else {
-    loadSegment(0, true);
+    applySource(src, 0, true, true);
+    hint.textContent = modeLabel + ' · ' + (reason || '局域网流式播放，拖动进度条可定位') +
+      '；关闭弹窗将立即停止播放。';
   }
 }
 function pollPreview(plan, rel, sizeBytes, token) {
