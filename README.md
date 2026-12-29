@@ -12,7 +12,7 @@ apps/
 ├── storage/    存储与重复文件治理（版本 0.3.4）
 ├── events/     事件通知中心（版本 0.2.5）
 ├── usbbackup/  USB备份（版本 1.0.10）
-└── nasbackup/  多版本备份（版本 0.1.3）
+└── nasbackup/  多版本备份（版本 0.2.0）
 ```
 
 ## 已收录应用
@@ -23,7 +23,7 @@ apps/
 | `apps/storage` | 存储与重复文件治理 | 空间占用、重复文件、大文件、自建回收站、逐层目录选择与 NAS VPU 硬解预览 |
 | `apps/events` | 事件通知中心 | 日志中文归纳、活跃告警、PushPlus 与 Webhook 通知渠道 |
 | `apps/usbbackup` | USB备份 | 类群晖 USB Copy：USB/NAS 双向导入导出与方向锁定、逐层目录选择、插入即备份（仅运行期新接入触发）/定时/手动、多版本硬链接去重（exFAT/FAT32 自动降级全量）+ Smart Recycle 轮换、增量/镜像、实时进度与审计 |
-| `apps/nasbackup` | 多版本备份 | 类群晖 Hyper Backup（部分）：只读内容寻址仓库、4 MiB 分块去重、多版本轮换与孤儿块回收、版本浏览器逐层预览、单文件下载与自选版本/单文件还原、完整性检查 |
+| `apps/nasbackup` | 多版本备份 | 类群晖 Hyper Backup（部分）：只读内容寻址仓库、4 MiB 分块去重、多版本轮换与孤儿块回收、版本浏览器逐层预览、单文件下载与自选版本/单文件还原、完整性检查，支持本地 / WebDAV / rsync 仓库位置与增量同步 |
 
 设备软件源：`https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json`（由 Hub 读取 `catalog` 分支）。
 

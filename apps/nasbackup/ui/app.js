@@ -10,6 +10,9 @@ const client = window.XiaomiPluginClient;
 const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
 let toastTimer = null, statusData = null, logData = [];
 let editingId = '', pickerFieldId = '', pickerRef = 'NAS:/';
+let locationMode = 'local', pickerMode = 'local';
+const LOCATION_LABEL = { local: '本地', webdav: 'WebDAV', rsync: 'rsync' };
+const LOCATION_TONE = { local: 'neutral', webdav: 'ok', rsync: 'system' };
 let confirmCallback = null, pollTimer = null;
 let browseTask = '', browseVersion = '', browseData = null;
 let expanded = new Set(), allDirPaths = [];
@@ -262,10 +265,20 @@ function renderTasks() {
     return '<div class="nb-card">' +
       '<div class="nb-card-head"><span class="nb-task-name">' + esc(t.name) + '</span>' +
       pill(t.enabled ? '已启用' : '已停用', t.enabled ? 'success' : 'neutral') +
-      pill(t.readonly ? '仓库只读' : '仓库可写', t.readonly ? 'success' : 'neutral') +
+      pill(LOCATION_LABEL[t.location] || '本地', LOCATION_TONE[t.location] || 'neutral') +
       '<span class="nb-spacer"></span>' + tag(RETENTION_LABEL[t.retention] || t.retention) + '</div>' +
       '<div class="nb-task-line"><span>源目录</span><span class="nb-path">' + esc(t.source) + '</span></div>' +
-      '<div class="nb-task-line"><span>备份仓库</span><span class="nb-path">' + esc(t.repo) + '</span></div>' +
+      '<div class="nb-task-line"><span>备份仓库</span><span class="nb-path">' +
+      esc(t.location && t.location !== 'local' ? (t.target || t.repo) : t.repo) + '</span></div>' +
+      (t.location && t.location !== 'local'
+        ? '<div class="nb-task-line"><span>本地缓存</span><span class="nb-path">' + esc(t.repo) + '</span></div>' +
+          '<div class="nb-task-line"><span>远程同步</span><span>' +
+          (t.remote && t.remote.lastSyncOk === true
+            ? '成功 · ' + esc(fmtTime(t.remote.lastSyncAt))
+            : (t.remote && t.remote.lastSyncOk === false
+              ? '失败 · ' + esc(t.remote.lastSyncError || '请检查远程连接')
+              : '尚未同步')) + '</span></div>'
+        : '') +
       '<div class="nb-task-line"><span>版本 ' + (t.versionCount || 0) + ' / 上限 ' + (t.maxVersions || 10) +
       ' · 占用 ' + esc(fmtSize(t.poolBytes)) + ' · 去重节省 ' + esc(fmtSize(t.savedBytes)) +
       ' · 数据块 ' + (t.chunks || 0) + '</span></div>' +
@@ -432,15 +445,90 @@ function schedulePoll() {
   pollTimer = timer(() => { refresh().finally(schedulePoll); }, running ? 2000 : 10000);
 }
 
+function setLocationMode(mode, resetTarget) {
+  locationMode = ['local', 'webdav', 'rsync'].indexOf(mode) >= 0 ? mode : 'local';
+  doc.querySelectorAll('#fLocationWrap [data-loc]').forEach(b => {
+    b.classList.toggle('is-active', b.dataset.loc === locationMode);
+  });
+  byId('remoteConfig').hidden = locationMode === 'local';
+  if (locationMode !== 'local') {
+    byId('fRemotePort').value = locationMode === 'rsync' ? '873' : '5005';
+  }
+  byId('remoteTestHint').textContent = '';
+  if (resetTarget) {
+    byId('fTarget').textContent = '点击逐层选择…';
+    byId('fTarget').dataset.value = '';
+  }
+}
+function readRemoteForm() {
+  const old = editingId ? taskById(editingId) : null;
+  const pass = byId('fRemotePass').value;
+  return {
+    protocol: locationMode === 'local' ? ((old && old.remote && old.remote.protocol) || 'rsync') : locationMode,
+    host: byId('fRemoteHost').value.trim(),
+    port: Number(byId('fRemotePort').value || 0),
+    module: byId('fRemoteModule').value.trim(),
+    username: byId('fRemoteUser').value.trim(),
+    password: pass,
+    keepPassword: Boolean(!pass && old && old.remote && old.remote.hasPassword),
+    https: false,
+    mirror: true,
+  };
+}
+function remoteRefText() {
+  const host = byId('fRemoteHost').value.trim();
+  const port = Number(byId('fRemotePort').value || (locationMode === 'rsync' ? 873 : 5005));
+  const mod = byId('fRemoteModule').value.trim();
+  return locationMode + ':' + host + ':' + port + '/' + mod + (pickerRef ? '/' + pickerRef : '');
+}
+function normalizeTargetField() {
+  if (locationMode === 'local') return;
+  const raw = byId('fTarget').dataset.value || '';
+  const slash = raw.indexOf('/');
+  if (slash < 0 || !/^(rsync|webdav):/.test(raw)) return;
+  const rest = raw.slice(slash + 1).split('/').filter(Boolean);
+  const mod = byId('fRemoteModule').value.trim();
+  if (rest[0] === mod) rest.shift();
+  const host = byId('fRemoteHost').value.trim();
+  const port = Number(byId('fRemotePort').value || (locationMode === 'rsync' ? 873 : 5005));
+  const val = locationMode + ':' + host + ':' + port + '/' + mod + (rest.length ? '/' + rest.join('/') : '');
+  byId('fTarget').dataset.value = val;
+  byId('fTarget').textContent = val;
+}
+async function testRemote() {
+  normalizeTargetField();
+  const hint = byId('remoteTestHint');
+  hint.textContent = '正在测试…';
+  try {
+    const res = await api('test_remote', {
+      location: locationMode, remote: readRemoteForm(), taskId: editingId || '',
+    });
+    hint.textContent = res.ok ? '连接成功' : (res.error || '连接失败');
+  } catch (exc) {
+    hint.textContent = exc.message || '连接失败';
+  }
+}
+
 function openTaskModal(id) {
   editingId = id || '';
   const t = id ? taskById(id) : null;
+  const loc = t ? (t.location || 'local') : 'local';
+  const r = (t && t.remote) || {};
   byId('taskModalTitle').textContent = t ? '编辑备份任务' : '新建备份任务';
   byId('fName').value = t ? t.name : '';
   byId('fSource').textContent = t ? (t.source || '点击逐层选择…') : '点击逐层选择…';
   byId('fSource').dataset.value = t ? t.source : '';
-  byId('fTarget').textContent = t ? (t.target || '点击逐层选择…') : '点击逐层选择…';
-  byId('fTarget').dataset.value = t ? t.target : '';
+  byId('fRemoteHost').value = t ? (r.host || '') : '10.20.2.2';
+  byId('fRemoteModule').value = t ? (r.module || '') : 'NetBackup';
+  byId('fRemoteUser').value = t ? (r.username || '') : 'ax';
+  byId('fRemotePass').value = '';
+  setLocationMode(loc, false);
+  byId('fRemotePort').value = t ? (r.port || (loc === 'rsync' ? 873 : 5005)) : '873';
+  const targetValue = t && loc !== 'local'
+    ? loc + ':' + (r.host || '') + ':' + (r.port || '') + '/' + (r.module || '') + (r.path ? '/' + r.path : '')
+    : (t ? (t.target || '') : '');
+  byId('fTarget').textContent = targetValue || '点击逐层选择…';
+  byId('fTarget').dataset.value = targetValue || '';
   byId('fInclude').value = t ? (t.includeExt || []).join(',') : '';
   byId('fExclude').value = t ? (t.excludeExt || []).join(',') : '';
   byId('fMinSize').value = t ? (t.minSize || 0) : 0;
@@ -458,10 +546,13 @@ function openTaskModal(id) {
 }
 
 async function saveTask() {
+  normalizeTargetField();
   const payload = {
     name: byId('fName').value.trim(),
+    location: locationMode,
     source: byId('fSource').dataset.value || '',
     target: byId('fTarget').dataset.value || '',
+    remote: locationMode === 'local' ? undefined : readRemoteForm(),
     includeExt: byId('fInclude').value,
     excludeExt: byId('fExclude').value,
     minSize: Number(byId('fMinSize').value || 0),
@@ -478,8 +569,15 @@ async function saveTask() {
     },
   };
   if (!payload.name || !payload.source || !payload.target) {
-    notify('请填写任务名称并选择源目录与仓库存放目录', true);
+    notify('请填写任务名称并选择源目录与路径', true);
     return;
+  }
+  if (locationMode !== 'local') {
+    const rf = payload.remote || {};
+    if (!rf.host || !rf.module || !rf.username || (!rf.password && !rf.keepPassword)) {
+      notify('请先填写远程主机、共享文件夹、用户名和密码', true);
+      return;
+    }
   }
   try {
     const saved = await (editingId
@@ -510,7 +608,9 @@ async function saveTask() {
 
 async function openDirPicker(fieldId, title, subtitle) {
   pickerFieldId = fieldId;
-  pickerRef = 'NAS:/';
+  pickerMode = (fieldId === 'fTarget' && locationMode !== 'local') ? locationMode : 'local';
+  pickerRef = pickerMode === 'local' ? 'NAS:/' : '';
+  byId('dirMkdirBox').hidden = pickerMode !== 'local';
   byId('dirTitle').textContent = title;
   byId('dirSubtitle').textContent = subtitle || '逐层点击进入，可选中当前层作为路径';
   openModal('dirModal');
@@ -518,6 +618,28 @@ async function openDirPicker(fieldId, title, subtitle) {
 }
 async function loadDir(ref) {
   try {
+    if (pickerMode !== 'local') {
+      const data = await api('browse_remote', {
+        location: pickerMode, remote: readRemoteForm(), ref: ref,
+      });
+      if (!data.ok) throw new Error(data.error || '读取远程目录失败');
+      pickerRef = data.ref || '';
+      byId('dirCurrent').textContent = pickerRef || '（共享文件夹根目录）';
+      const parts = pickerRef.split('/').filter(Boolean);
+      let crumb = '<button type="button" data-dirref="">' +
+        esc(byId('fRemoteModule').value.trim() || '根目录') + '</button>';
+      let acc = '';
+      parts.forEach(p => {
+        acc = acc ? (acc + '/' + p) : p;
+        crumb += ' <span>/</span> <button type="button" data-dirref="' + esc(acc) + '">' + esc(p) + '</button>';
+      });
+      byId('dirBreadcrumb').innerHTML = crumb;
+      byId('dirRows').innerHTML = (data.dirs || []).length ? (data.dirs || []).map(d =>
+        '<div class="nb-dir-item" data-dirref="' + esc(d.path) + '">📁 <span class="nb-dir-name">' +
+        esc(d.name) + '</span></div>'
+      ).join('') : '<p class="hg-field-hint">当前目录没有子目录，可直接选中当前层。</p>';
+      return;
+    }
     const data = await api('browse_dir', { ref: ref });
     if (!data.ok) throw new Error(data.error || '读取目录失败');
     pickerRef = data.ref;
@@ -541,8 +663,9 @@ async function loadDir(ref) {
 function pickCurrentDir() {
   const btn = byId(pickerFieldId);
   if (!btn) return;
-  btn.textContent = pickerRef;
-  btn.dataset.value = pickerRef;
+  const value = pickerMode === 'local' ? pickerRef : remoteRefText();
+  btn.textContent = value;
+  btn.dataset.value = value;
   closeModal('dirModal');
   if (pickerFieldId === 'fRestoreTarget') restoreTarget = pickerRef;
 }
@@ -582,6 +705,7 @@ function bind() {
     const el = ev.target.closest('button,[data-dirref],[data-version],[data-toggle-dir],[data-modal-close]');
     if (!el) return;
     if (el.dataset.modalClose) { closeModal(el.dataset.modalClose); return; }
+    if (el.dataset.loc) { setLocationMode(el.dataset.loc, true); return; }
     if (el.dataset.dirref !== undefined) {
       await loadDir(el.dataset.dirref);
       return;
@@ -601,6 +725,7 @@ function bind() {
     if (id === 'refresh') { await refresh(); return; }
     if (id === 'btnNewTask' || id === 'btnNewTask2') { openTaskModal(''); return; }
     if (id === 'btnSaveTask') { await saveTask(); return; }
+    if (id === 'btnTestRemote') { await testRemote(); return; }
     if (id === 'btnPickCurrent') { pickCurrentDir(); return; }
     if (id === 'btnDirMkdir') {
       const name = byId('dirNewName').value.trim();
@@ -653,7 +778,10 @@ function bind() {
     if (el.dataset.picker) {
       const f = el.dataset.picker;
       if (f === 'fRestoreTarget') await openDirPicker(f, '选择还原目标目录', '还原文件会写入此目录，保留版本内相对路径');
-      else if (f === 'fTarget') await openDirPicker(f, '选择仓库存放目录', '将在此目录下创建 任务ID.nbk 只读备份仓库');
+      else if (f === 'fTarget') await openDirPicker(f,
+        locationMode === 'local' ? '选择仓库存放目录' : '选择远程路径',
+        locationMode === 'local' ? '将在此目录下创建 任务ID.nbk 只读备份仓库'
+          : '逐层浏览远程目录，将在此路径下创建 任务ID.nbk 备份仓库');
       else await openDirPicker(f, '选择备份源目录', '逐层点击进入，可选中当前层作为备份源');
       return;
     }

@@ -16,8 +16,8 @@ _STARTED = False
 _START_LOCK = threading.Lock()
 
 READ_ACTIONS = {
-    'status', 'mount_info', 'browse_dir', 'versions', 'browse_version',
-    'version_tree', 'operations', 'repo_info',
+    'status', 'mount_info', 'browse_dir', 'browse_remote', 'test_remote',
+    'versions', 'browse_version', 'version_tree', 'operations', 'repo_info',
 }
 WRITE_ACTIONS = {
     'create_task', 'update_task', 'delete_task', 'toggle_task', 'run_task',
@@ -82,6 +82,10 @@ def _dispatch(action, owner, data):
         return engine.mount_info(owner)
     if action == 'browse_dir':
         return engine.browse_dir(owner, str(data.get('ref') or ''))
+    if action == 'browse_remote':
+        return engine.browse_remote(owner, data)
+    if action == 'test_remote':
+        return engine.test_remote(owner, data)
     if action == 'mkdir_dir':
         return engine.mkdir_dir(owner, str(data.get('ref') or ''), str(data.get('name') or ''))
     if action == 'versions':

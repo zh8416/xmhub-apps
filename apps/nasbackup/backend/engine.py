@@ -21,7 +21,9 @@ import time
 import uuid
 from pathlib import Path
 
-VERSION = '0.1.3'
+import remote
+
+VERSION = '0.2.0'
 BASE = Path('/data/backup/plugins/nasbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -336,7 +338,7 @@ def _get_task(task_id: str) -> dict:
 
 
 def _task_repo(task: dict) -> Path:
-    return Path(task['target']) / (task['id'] + '.nbk')
+    return Path(task.get('localRepo') or (Path(task['target']) / (task['id'] + '.nbk')))
 
 
 def _repo_paths(repo: Path) -> dict:
@@ -399,6 +401,20 @@ def _normalize_schedule(value) -> dict:
     }
 
 
+def _public_remote(cfg: dict | None) -> dict:
+    if not isinstance(cfg, dict):
+        return {'enabled': False, 'protocol': 'rsync', 'hasPassword': False}
+    out = {k: v for k, v in cfg.items() if k != 'password'}
+    out['hasPassword'] = bool(cfg.get('password'))
+    return out
+
+
+def _public_task(task: dict) -> dict:
+    out = dict(task)
+    out['remote'] = _public_remote(task.get('remote'))
+    return out
+
+
 def _normalize_task(owner: str, data: dict, existing: dict | None = None) -> dict:
     base = existing or {}
     name = str(data.get('name') or base.get('name') or '').strip()
@@ -407,13 +423,50 @@ def _normalize_task(owner: str, data: dict, existing: dict | None = None) -> dic
     source_raw = str(data.get('source') or base.get('source') or '')
     target_raw = str(data.get('target') or base.get('target') or '')
     if not source_raw or not target_raw:
-        raise ValueError('请选择备份源目录与仓库存放目录')
+        raise ValueError('请选择备份源目录与路径')
     source = resolve_ref(owner, source_raw)
-    target = resolve_ref(owner, target_raw)
-    if not source.is_dir() or not target.is_dir():
-        raise ValueError('源目录或仓库存放目录不存在')
+    if not source.is_dir():
+        raise ValueError('备份源目录不存在')
     task_id = base.get('id') or uuid.uuid4().hex[:8]
-    repo = target / (task_id + '.nbk')
+
+    remote_raw = data.get('remote')
+    if isinstance(remote_raw, dict):
+        merged_remote = dict(base.get('remote') or {})
+        merged_remote.update(remote_raw)
+        if remote_raw.get('keepPassword') and not remote_raw.get('password'):
+            merged_remote['password'] = (base.get('remote') or {}).get('password', '')
+    else:
+        merged_remote = dict(base.get('remote') or {})
+    location = str(data.get('location', base.get('location', 'local')) or 'local').strip().lower()
+    if target_raw.startswith(('rsync:', 'webdav:')):
+        proto, sep, rest = target_raw.partition(':')
+        location = proto.lower()
+        hostport, slash, rel = rest.partition('/')
+        host, colon, port = hostport.rpartition(':')
+        if not colon:
+            host, port = hostport, ''
+        if host:
+            merged_remote['host'] = host
+        if port:
+            merged_remote['port'] = port
+        parts = [p for p in rel.strip('/').split('/') if p] if slash else []
+        if parts:
+            merged_remote['module'] = parts[0]
+            merged_remote['path'] = '/'.join(parts[1:])
+
+    if location in ('rsync', 'webdav'):
+        merged_remote['protocol'] = location
+        merged_remote['enabled'] = True
+        remote_cfg = remote.normalize_remote(merged_remote, task_id=task_id)
+        target = remote_cfg['module'] + ('/' + remote_cfg['path'] if remote_cfg['path'] else '')
+        repo = default_root(owner) / 'repos' / (task_id + '.nbk')
+    else:
+        target = resolve_ref(owner, target_raw)
+        if not target.is_dir():
+            raise ValueError('仓库存放目录不存在')
+        remote_cfg = remote.normalize_remote({
+            'enabled': False, 'protocol': merged_remote.get('protocol', 'rsync')}, task_id=task_id)
+        repo = target / (task_id + '.nbk')
     if source == repo or source in repo.parents or repo in source.parents:
         raise ValueError('备份源与备份仓库不能相互包含，请分别选择独立目录')
     retention = str(data.get('retention') or base.get('retention') or 'rotate')
@@ -423,8 +476,11 @@ def _normalize_task(owner: str, data: dict, existing: dict | None = None) -> dic
     return {
         'id': task_id,
         'name': name,
+        'location': 'local' if location not in ('rsync', 'webdav') else location,
         'source': str(source),
         'target': str(target),
+        'localRepo': str(repo),
+        'remote': remote_cfg,
         'enabled': bool(data.get('enabled', base.get('enabled', True))),
         'includeExt': _ext_list(data.get('includeExt', base.get('includeExt', []))),
         'excludeExt': _ext_list(data.get('excludeExt', base.get('excludeExt', []))),
@@ -452,7 +508,7 @@ def create_task(owner: str, data: dict) -> dict:
         tasks.append(task)
         _save_tasks(tasks)
         _append_op('create_task', task['id'], {'name': task['name']})
-        return task
+        return _public_task(task)
 
 
 def update_task(owner: str, task_id: str, data: dict) -> dict:
@@ -477,7 +533,7 @@ def update_task(owner: str, task_id: str, data: dict) -> dict:
             doc['maxVersions'] = task['maxVersions']
             _atomic_write(meta, json.dumps(doc, ensure_ascii=False, indent=2), readonly=True)
         _append_op('update_task', task_id, {'name': task['name']})
-        return task
+        return _public_task(task)
 
 
 def delete_task(owner: str, task_id: str) -> dict:
@@ -1121,21 +1177,48 @@ def _execute_task(owner: str, task: dict) -> dict:
         except OSError:
             pass
         _lock_repo(repo)
+        sync_info = None
+        cfg = task.get('remote') or {'enabled': False}
+        if cfg.get('enabled'):
+            def _sync_progress(msg):
+                progress['stage'] = 'syncing'
+                progress['message'] = msg
+                _update_runtime(progress, force=True)
+
+            sync_info = remote.sync_remote(cfg, repo, task['id'], _sync_progress)
+            cfg = dict(cfg)
+            cfg['lastSyncAt'] = int(time.time()) if sync_info.get('ok') else cfg.get('lastSyncAt', 0)
+            cfg['lastSyncOk'] = bool(sync_info.get('ok'))
+            cfg['lastSyncError'] = '' if sync_info.get('ok') else sync_info.get('error', '')
+            cfg['lastSyncedFiles'] = int(sync_info.get('uploaded') or sync_info.get('transferredBytes') or 0)
+            try:
+                st_doc = _read_json(paths['status'], {}) or {}
+                st_doc['remote'] = {k: v for k, v in cfg.items() if k != 'password'}
+                _atomic_write(paths['status'], json.dumps(st_doc, ensure_ascii=False, indent=2), readonly=True)
+            except OSError:
+                pass
+            _append_op('sync_remote', task['id'], sync_info)
         with _lock:
             tasks = _load_tasks()
             for item in tasks:
                 if item['id'] == task['id']:
                     item['lastRunAt'] = int(time.time())
                     item['versionCount'] = st['versionCount']
+                    item['remote'] = cfg
             _save_tasks(tasks)
         result = {
             'ok': True, 'version': ts, 'fileCount': doc['fileCount'],
             'totalSize': doc['totalSize'], 'addedBytes': progress['addedBytes'],
             'reusedBytes': progress['reusedBytes'], 'duration': doc['duration'],
             'prunedVersions': removed, 'gcFiles': gc, 'versionCount': st['versionCount'],
+            'remoteSync': sync_info,
         }
         _append_op('run_task', task['id'], result)
-        progress.update({'running': False, 'stage': 'idle', 'message': '备份完成'})
+        done_msg = '备份完成'
+        if sync_info is not None:
+            done_msg = ('备份完成，远程同步完成' if sync_info.get('ok')
+                        else '备份完成，远程同步失败：%s' % sync_info.get('error', ''))
+        progress.update({'running': False, 'stage': 'idle', 'message': done_msg})
         _update_runtime(progress, force=True)
         return result
     except Exception as exc:
@@ -1164,6 +1247,33 @@ def run_task_now(owner: str, task_id: str) -> dict:
         if not task.get('enabled', True):
             raise ValueError('任务已停用，请先启用')
         return _execute_task(owner, task)
+
+
+def _remote_config_from(data: dict) -> tuple:
+    with _lock:
+        tasks = _load_tasks()
+    task_id = str(data.get('taskId') or '')
+    base = next((t for t in tasks if t['id'] == task_id), {}).get('remote') or {}
+    raw = data.get('remote') if isinstance(data.get('remote'), dict) else {}
+    merged = dict(base)
+    merged.update(raw)
+    if raw.get('keepPassword') and not raw.get('password'):
+        merged['password'] = base.get('password', '')
+    location = str(data.get('location') or '')
+    if location in ('rsync', 'webdav'):
+        merged['protocol'] = location
+    merged['enabled'] = True
+    return remote.normalize_remote(merged, task_id=task_id), task_id
+
+
+def test_remote(owner: str, data: dict) -> dict:
+    cfg, task_id = _remote_config_from(data)
+    return remote.test_remote(cfg, task_id)
+
+
+def browse_remote(owner: str, data: dict) -> dict:
+    cfg, _ = _remote_config_from(data)
+    return remote.browse_remote(cfg, str(data.get('ref') or ''))
 
 
 # ---------------------------------------------------------------------------
@@ -1383,11 +1493,15 @@ def status(owner: str) -> dict:
             'versionCount': 0, 'poolBytes': 0, 'chunks': 0, 'savedBytes': 0, 'versions': [],
         }
         last = st['versions'][0] if st['versions'] else None
+        is_remote = bool((task.get('remote') or {}).get('enabled'))
         items.append({
             'id': task['id'], 'name': task['name'],
+            'location': task.get('location', 'local'),
             'source': display_path(owner, Path(task['source'])),
-            'target': display_path(owner, Path(task['target'])),
+            'target': remote.remote_target(task.get('remote'), task['id']) if is_remote
+                      else display_path(owner, Path(task['target'])),
             'repo': display_path(owner, repo),
+            'remote': _public_remote(task.get('remote')),
             'enabled': task['enabled'],
             'retention': task['retention'],
             'maxVersions': task['maxVersions'],

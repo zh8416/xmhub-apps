@@ -11,7 +11,7 @@
   <title>多版本备份</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=0.1.3" />
+  <link rel="stylesheet" href="./styles.css?v=0.2.0" />
   <style>
     [hidden]{display:none!important}
     .nb-card{background:var(--surface-glass-3);border:0.5px solid var(--border-hairline);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0;overflow:hidden}
@@ -34,6 +34,10 @@
     .nb-field label{font-size:12px;color:var(--text-secondary)}
     .nb-field .hg-input,.nb-field select{width:100%;min-width:0}
     .nb-field-full{grid-column:1 / -1}
+    .nb-location-tabs{display:flex;gap:6px;flex-wrap:wrap}
+    .nb-loc-btn{border:0.5px solid var(--border-hairline);background:var(--surface-recessed);color:var(--text-secondary);border-radius:9px;padding:7px 14px;font-size:12px;cursor:pointer}
+    .nb-loc-btn.is-active{border-color:var(--accent-primary);background:var(--surface-glass-3);color:var(--accent-primary);font-weight:700}
+    .nb-remote-box{border:0.5px solid var(--border-hairline);border-radius:10px;background:var(--surface-recessed);padding:10px;margin-top:4px}
     .nb-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-primary);cursor:pointer}
     .nb-check input{margin:0;cursor:pointer}
     .nb-dir-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer;font-size:13px;color:var(--text-primary);min-width:0}
@@ -110,7 +114,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">任务概况</h2></div>
               <div id="ovTasks" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker">插件版本 0.1.3 · 多版本备份</footer>
+            <footer class="hg-plugin-kicker">插件版本 0.2.0 · 多版本备份</footer>
           </section>
 
           <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -152,7 +156,7 @@
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
-              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 多版本备份</h2><p class="hg-plugin-kicker">版本 0.1.3 · 类群晖 Hyper Backup 的开放仓库多版本备份</p></div>
+              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 多版本备份</h2><p class="hg-plugin-kicker">版本 0.2.0 · 类群晖 Hyper Backup 的开放仓库多版本备份</p></div>
               <div class="hg-plugin-info-list">
                 <p class="hg-field-hint"><strong>备份仓库</strong>：每个任务对应一个 <code>任务ID.nbk</code> 目录，内含 <code>repo.json</code>、<code>Versionlog/</code>、<code>Pool/file_pool/</code>、<code>Pool/chunk_index/</code>、<code>Control/</code>、<code>Config/</code> 与 <code>Guard/</code>。目录内不呈现原始文件树，外部看到的是版本清单与内容寻址数据块；仓库平时设为只读，防止误改误删。</p>
                 <p class="hg-field-hint"><strong>分块去重与增量</strong>：文件按 4 MiB 固定分块，逐块以 SHA-256 命名写入数据池；未变化的块跨版本、跨文件直接复用，修改大文件时仅新增变化块。索引与数据块均为开放 JSON / 二进制格式，即使插件不在也能按清单手工恢复。</p>
@@ -160,7 +164,8 @@
                 <p class="hg-field-hint"><strong>版本浏览器与自选还原</strong>：按时间点查看版本列表，点击某个版本后弹窗展示备份日期时间与文件夹树形结构（可展开/折叠目录、全部展开/折叠，不再平铺所有文件）；可下载单个文件（≤ 64 MB），勾选文件或目录还原到指定目录，或直接还原整个版本；还原逐块校验 SHA-256，冲突可选跳过、覆盖或改名，并保留源文件修改时间。</p>
                 <p class="hg-field-hint"><strong>过滤与定时</strong>：支持包含/排除后缀、文件大小范围、隐藏文件开关，以及每日 / 每周定时执行；手动与定时共用串行队列，避免并发写同一仓库。</p>
                 <p class="hg-field-hint"><strong>完整性检查</strong>：对全部版本的索引与数据块逐一重新计算 SHA-256，发现缺失或损坏会明确列出；所有任务变更、执行、还原与检查结果均写入审计日志。</p>
-                <p class="hg-field-hint"><strong>安全边界</strong>：源目录、仓库目录与还原目标均限定在机主数据目录内，拒绝符号链接与 <code>..</code> 越界，且备份源与仓库目录不能相互包含。当前版本面向本机多版本归档；如需异地灾备，请另外保留一份外部介质副本（3-2-1 原则）。</p>
+                <p class="hg-field-hint"><strong>远程备份目标</strong>：新建任务时可在「备份仓库位置」选择本地、WebDAV 或 rsync。WebDAV（如群晖 DSM 的 WebDAV Server，默认 5005）与 rsync daemon（如群晖 rsync 服务，默认 873）均按内容寻址块增量同步，仅上传新增/变化的数据块与版本清单；本地保留一份 <code>repos/任务ID.nbk</code> 缓存用于版本浏览与还原，远程保存同样的只读仓库结构，不暴露原目录树。群晖 Hyper Backup Vault 为私有协议，无法通过第三方写入 <code>.hbk</code>，因此远程备份不走 Vault。</p>
+                <p class="hg-field-hint"><strong>安全边界</strong>：源目录、本地仓库目录与还原目标均限定在机主数据目录内，拒绝符号链接与 <code>..</code> 越界，且备份源与仓库目录不能相互包含；远程目标严格校验主机、模块与路径，密码仅通过临时 0600 密码文件或 Basic 认证头传递，不回传前端、不出现在命令行。远程同步失败不影响本地备份成功，本地版本仍完整可用，可在修复远程连接后重新执行备份补传。</p>
               </div>
             </section>
           </section>
@@ -172,7 +177,7 @@
           <div class="hg-modal-header">
             <div class="hg-modal-header-copy">
               <h2 id="taskModalTitle" class="hg-modal-title">新建备份任务</h2>
-              <p class="hg-modal-subtitle">源目录与仓库存放目录需相互独立，逐层点击选择</p>
+              <p class="hg-modal-subtitle">源目录与仓库路径需相互独立，逐层点击选择</p>
             </div>
             <button class="hg-modal-close-btn" type="button" data-modal-close="taskModal" aria-label="关闭">×</button>
           </div>
@@ -180,7 +185,24 @@
             <div class="nb-form-grid">
               <div class="nb-field nb-field-full"><label for="fName">任务名称</label><input id="fName" class="hg-input" maxlength="32" placeholder="例如：照片与文档归档" /></div>
               <div class="nb-field nb-field-full"><label>备份源目录</label><button id="fSource" class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-picker="fSource">点击逐层选择…</button></div>
-              <div class="nb-field nb-field-full"><label>仓库存放目录（在其下创建 任务ID.nbk）</label><button id="fTarget" class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-picker="fTarget">点击逐层选择…</button></div>
+              <div class="nb-field nb-field-full"><label>备份仓库位置</label>
+                <div id="fLocationWrap" class="nb-location-tabs">
+                  <button type="button" class="nb-loc-btn is-active" data-loc="local">本地</button>
+                  <button type="button" class="nb-loc-btn" data-loc="webdav">WebDAV</button>
+                  <button type="button" class="nb-loc-btn" data-loc="rsync">rsync</button>
+                </div>
+              </div>
+              <div id="remoteConfig" class="nb-field-full" hidden>
+                <div class="nb-remote-box"><div class="nb-form-grid">
+                  <div class="nb-field"><label for="fRemoteHost">远程主机</label><input id="fRemoteHost" class="hg-input" placeholder="10.20.2.2" /></div>
+                  <div class="nb-field"><label for="fRemotePort">端口</label><input id="fRemotePort" class="hg-input" type="number" min="1" max="65535" value="873" /></div>
+                  <div class="nb-field"><label for="fRemoteModule">共享文件夹 / rsync 模块</label><input id="fRemoteModule" class="hg-input" placeholder="NetBackup" /></div>
+                  <div class="nb-field"><label for="fRemoteUser">用户名</label><input id="fRemoteUser" class="hg-input" placeholder="ax" /></div>
+                  <div class="nb-field nb-field-full"><label for="fRemotePass">密码</label><input id="fRemotePass" class="hg-input" type="password" placeholder="远程账号密码" /></div>
+                  <div class="nb-field nb-field-full"><div class="nb-actions" style="margin-top:0"><button id="btnTestRemote" class="hg-btn hg-btn-glass hg-btn-sm" type="button">测试连接</button><span id="remoteTestHint" class="nb-tag"></span></div></div>
+                </div></div>
+              </div>
+              <div class="nb-field nb-field-full"><label>路径选择</label><button id="fTarget" class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-picker="fTarget">点击逐层选择…</button></div>
               <div class="nb-field"><label for="fInclude">仅包含后缀（逗号分隔，可留空）</label><input id="fInclude" class="hg-input" placeholder="jpg,png,docx" /></div>
               <div class="nb-field"><label for="fExclude">排除后缀（逗号分隔，可留空）</label><input id="fExclude" class="hg-input" placeholder="tmp,log" /></div>
               <div class="nb-field"><label for="fMinSize">最小文件大小（字节）</label><input id="fMinSize" class="hg-input" type="number" min="0" value="0" /></div>
@@ -230,7 +252,7 @@
           <div class="hg-modal-body">
             <div id="dirBreadcrumb" class="nb-breadcrumb"></div>
             <div id="dirCurrent" class="nb-path" style="margin-bottom:10px"></div>
-            <div class="nb-actions" style="margin:0 0 10px;flex-wrap:nowrap">
+            <div id="dirMkdirBox" class="nb-actions" style="margin:0 0 10px;flex-wrap:nowrap">
               <input id="dirNewName" class="hg-input" style="flex:1 1 auto;min-width:0" maxlength="255" placeholder="输入新文件夹名称" />
               <button id="btnDirMkdir" class="hg-btn hg-btn-glass hg-btn-sm" type="button">新建文件夹</button>
             </div>
@@ -319,6 +341,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=0.1.3" defer></script>
+  <script src="app.js?v=0.2.0" defer></script>
 </body>
 </html>
