@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.3.6'
+VERSION = '0.3.7'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
@@ -846,27 +846,40 @@ def settings_file(owner: str) -> Path:
     return STATE / ('settings-%s.json' % owner)
 
 
+DEFAULT_QUALITY_OPTIONS = ('direct',) + tuple(QUALITY_PRESETS.keys())
+
+
 def read_settings(owner: str) -> dict:
-    """返回插件配置；默认开启预览硬解。"""
+    """返回插件配置；默认开启预览硬解，默认预览画质为 720p。"""
     enabled = True
+    quality = DEFAULT_QUALITY
     path = settings_file(owner)
     if path.is_file():
         try:
             raw = json.loads(path.read_text(encoding='utf-8'))
-            if isinstance(raw, dict) and 'previewHwDecode' in raw:
-                enabled = bool(raw['previewHwDecode'])
+            if isinstance(raw, dict):
+                if 'previewHwDecode' in raw:
+                    enabled = bool(raw['previewHwDecode'])
+                if str(raw.get('defaultQuality') or '') in DEFAULT_QUALITY_OPTIONS:
+                    quality = str(raw['defaultQuality'])
         except (OSError, ValueError):
             pass
-    return {'previewHwDecode': enabled, 'hwDecodeAvailable': hw_decode_available()}
+    return {'previewHwDecode': enabled, 'defaultQuality': quality,
+            'hwDecodeAvailable': hw_decode_available()}
 
 
-def save_settings(owner: str, preview_hw_decode) -> dict:
+def save_settings(owner: str, preview_hw_decode=None, default_quality=None) -> dict:
     if not USER_RE.fullmatch(owner):
         raise ValueError('无效机主标识')
-    enabled = bool(preview_hw_decode)
+    existing = read_settings(owner)
+    enabled = existing['previewHwDecode'] if preview_hw_decode is None else bool(preview_hw_decode)
+    quality = existing['defaultQuality'] if default_quality is None else str(default_quality)
+    if quality not in DEFAULT_QUALITY_OPTIONS:
+        raise ValueError('默认画质档位无效')
     STATE.mkdir(parents=True, exist_ok=True)
     tmp = settings_file(owner).with_suffix('.tmp')
-    tmp.write_text(json.dumps({'previewHwDecode': enabled, 'updatedAt': int(time.time())},
+    tmp.write_text(json.dumps({'previewHwDecode': enabled, 'defaultQuality': quality,
+                               'updatedAt': int(time.time())},
                               ensure_ascii=False) + '\n', encoding='utf-8')
     os.replace(tmp, settings_file(owner))
     return read_settings(owner)

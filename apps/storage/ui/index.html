@@ -66,8 +66,9 @@
     .st-modal-card .hg-modal-title{margin:0;font-size:15px;font-weight:700;color:var(--text-primary)}
     .st-fullpath{word-break:break-all;white-space:normal;background:var(--surface-recessed);border-radius:10px;padding:10px;font-size:12px;margin:8px 0}
     .st-player{width:100%;max-height:58vh;background:var(--surface-recessed);border-radius:10px;object-fit:contain}
-    .st-vp{width:100%;border-radius:10px;overflow:hidden;background:var(--surface-recessed);position:relative}
-    .st-vp-loading{position:absolute;left:0;right:0;top:0;bottom:52px;display:flex;align-items:center;justify-content:center;background:var(--surface-glass-3);opacity:.88;color:var(--text-primary);font-size:13px;pointer-events:none}
+    .st-vp{width:100%;border-radius:10px;overflow:hidden;background:var(--surface-recessed)}
+    .st-vp-stage{position:relative;width:100%}
+    .st-vp-loading{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:var(--surface-glass-3);opacity:.88;color:var(--text-primary);font-size:13px;pointer-events:none}
     .st-vp-loading[hidden]{display:none}
     .st-vp video{width:100%;max-height:56vh;display:block;background:#000;object-fit:contain}
     .st-vp-bar{display:flex;align-items:center;gap:8px;padding:8px 10px;flex-wrap:wrap}
@@ -138,7 +139,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">按文件类型占用</h2></div>
               <div id="ovTypes" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.3.6 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-dup" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -152,7 +153,7 @@
               </div>
               <div id="dupRows" class="st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.3.6 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-filetypes" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -175,7 +176,7 @@
                 </div>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="filetypesVersion">插件版本 0.3.6 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="filetypesVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-large" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -183,7 +184,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">大文件排行</h2></div>
               <div id="largeRows" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.3.6 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-trash" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -207,7 +208,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">操作记录</h2></div>
               <div id="opList" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.3.6 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-settings" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -224,19 +225,29 @@
                 </div>
                 <p class="hg-field-hint" style="margin-top:12px">开启后，预览 HEVC / 10bit / 高码率等浏览器不易硬解的视频时，由 NAS 用 RTK VPU 硬件解码并转码为 H.264 代理再播放；已是浏览器兼容 H.264 的原片仍直接播放。关闭后所有视频均按原片直出，由客户端浏览器解码。</p>
                 <p class="hg-field-hint">代理文件按画质档位缓存在设备状态目录，同一文件同一档位只转一次，最多转前 3 分钟；转码期间先播放原片，关闭预览弹窗会立即终止转码进程；超过 300 MB 或 3 分钟、以及设备无可用 VPU 时自动原片直出。VPU 独占，与 HDMI 播放互斥。</p>
+                <div class="hg-plugin-info-row" style="margin-top:12px">
+                  <span><label for="cfgDefaultQuality"><strong>默认预览画质</strong></label></span>
+                  <span><select id="cfgDefaultQuality" class="hg-input" style="width:auto;min-width:160px">
+                    <option value="direct">原片直出</option>
+                    <option value="1080p">1080P · 4M</option>
+                    <option value="720p">720P · 2M</option>
+                    <option value="480p">480P · 1M</option>
+                  </select></span>
+                </div>
+                <p class="hg-field-hint" style="margin-top:8px">每次打开预览弹窗均按此处预设的画质起播；弹窗内临时切换档位只影响当前预览，关闭后下次仍恢复此默认值。</p>
                 <div class="hg-wb-toolbar" style="margin-top:14px">
                   <span class="hg-field-hint">配置按机主保存，立即对下一次预览生效。</span>
                   <button id="btnSaveSettings" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存配置</button>
                 </div>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="settingsVersion">插件版本 0.3.6 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="settingsVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
           </section>
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.3.6 · 用户数据治理版</p></div>
+                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.3.7 · 用户数据治理版</p></div>
               </div>
               <div class="hg-modal-body" style="padding:0">
                 <p><strong>范围</strong>：所有统计、预览与文件操作严格限定在机主数据目录 <code>/home/机主ID/pool0/data/</code> 及其子目录，系统目录一律排除。</p>
@@ -245,7 +256,7 @@
                 <p><strong>缩略图与预览</strong>：图片和视频缩略图按需由 ffmpeg 生成并缓存；点击缩略图可在弹窗中预览图片或视频。在「插件配置」中可开启或关闭「预览硬解」，开启后由 NAS VPU 将不易播放的视频转为 H.264 代理，并缓存复用。</p>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.3.6 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.3.7 · 存储与重复文件治理</footer>
           </section>
         </main>
       </div>
@@ -377,6 +388,6 @@
     </div>
     </div>
   </div>
-  <script src="app.js?v=0.3.6" defer></script>
+  <script src="app.js?v=0.3.7" defer></script>
 </body>
 </html>

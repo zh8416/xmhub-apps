@@ -161,7 +161,8 @@ def _dispatch(action, owner, data):
     if action == 'get_settings':
         return {'ok': True, **engine.read_settings(owner)}
     if action == 'set_settings':
-        return {'ok': True, **engine.save_settings(owner, data.get('previewHwDecode'))}
+        return {'ok': True, **engine.save_settings(
+            owner, data.get('previewHwDecode'), data.get('defaultQuality'))}
     if action == 'preview_plan':
         return engine.preview_plan(owner, str(data.get('path') or ''),
                                    str(data.get('quality') or ''))

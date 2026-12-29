@@ -13,8 +13,7 @@ let previewItems = [], previewIndex = 0, confirmCallback = null, copyPathText = 
 let previewBlobUrl = '', pathDeleteRel = '', scopeOptions = [], activeScopeRow = null;
 let videoPlayer = null;
 let previewToken = 0, previewPollTimer = null, dirPath = '';
-let previewQuality = '720p';
-try { previewQuality = localStorage.getItem('st-preview-quality') || '720p'; } catch (_) {}
+let previewQuality = '720p', defaultQuality = '720p';
 
 function detectChannel() {
   const path = (window.location && window.location.pathname) || '';
@@ -228,11 +227,17 @@ function closePreview() {
   byId('previewModal').hidden = true;
   api('cancel_preview', {}).catch(() => {});
 }
-function openPreview(items, index) {
+async function openPreview(items, index) {
   stopMedia();
   previewItems = items || [];
   previewIndex = Math.max(0, Math.min(index || 0, previewItems.length - 1));
   byId('previewModal').hidden = false;
+  try {
+    const st = await api('get_settings');
+    defaultQuality = st.defaultQuality || '720p';
+  } catch (_) {}
+  if (byId('previewModal').hidden) return;
+  previewQuality = defaultQuality;
   renderPreview();
 }
 function fmtDuration(sec) {
@@ -251,8 +256,10 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   const rel = info.path || '';
   body.innerHTML =
     '<div class="st-vp">' +
+    '<div class="st-vp-stage">' +
     '<video class="st-player" preload="auto" playsinline></video>' +
     '<div class="st-vp-loading" hidden>正在定位…</div>' +
+    '</div>' +
     '<div class="st-vp-bar">' +
     '<button type="button" data-vp="toggle">▶ 播放</button>' +
     '<input type="range" class="st-vp-seek" min="0" max="1000" value="0" step="1" aria-label="播放进度" />' +
@@ -279,6 +286,17 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(cur / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(cur) + ' / ' + fmtDuration(p.total);
   }
+  function safePlay(autoplay) {
+    if (!autoplay || videoPlayer !== p) return;
+    const promise = video.play();
+    if (!promise || !promise.catch) return;
+    promise.catch(() => {
+      if (videoPlayer !== p) return;
+      video.muted = true;
+      mute.textContent = '🔇';
+      video.play().catch(() => {});
+    });
+  }
   function applyBlob(blob, offset, autoplay) {
     if (videoPlayer !== p) return;
     if (p.blobUrl) URL.revokeObjectURL(p.blobUrl);
@@ -286,7 +304,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     p.offset = offset;
     video.src = p.blobUrl;
     video.load();
-    if (autoplay) video.play().catch(() => {});
+    safePlay(autoplay);
   }
   async function loadSegment(target, autoplay) {
     if (p.busy || videoPlayer !== p) return;
@@ -353,7 +371,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       p.seeking = false;
       if (video.src) {
         video.currentTime = small ? target : Math.max(0, target - p.offset);
-        if (autoplay) video.play().catch(() => {});
+        safePlay(autoplay);
       } else {
         loadSegment(target, autoplay);
         return;
@@ -377,7 +395,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       .then(resp => { if (!resp.ok) throw new Error('HTTP ' + resp.status); return resp.blob(); })
       .then(blob => {
         if (token !== previewToken || videoPlayer !== p) return;
-        applyBlob(blob, 0, false);
+        applyBlob(blob, 0, true);
         updateProgress();
         hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
           '；关闭弹窗将立即停止播放。';
@@ -387,7 +405,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
         hint.textContent = '加载失败：' + (exc.message || exc);
       });
   } else {
-    loadSegment(0, false);
+    loadSegment(0, true);
   }
 }
 function pollPreview(plan, rel, sizeBytes, token) {
@@ -728,6 +746,8 @@ async function loadSettings() {
     const pill = byId('cfgPill');
     check.checked = Boolean(st.previewHwDecode);
     check.disabled = !st.hwDecodeAvailable;
+    byId('cfgDefaultQuality').value = st.defaultQuality || '720p';
+    defaultQuality = st.defaultQuality || '720p';
     state.textContent = !st.hwDecodeAvailable ? '设备不支持'
       : (st.previewHwDecode ? '已开启' : '已关闭');
     state.className = 'hg-dm-status-pill ' +
@@ -741,9 +761,13 @@ async function loadSettings() {
 }
 async function saveSettings() {
   try {
-    const st = await api('set_settings', { previewHwDecode: byId('cfgHwDecode').checked });
+    const st = await api('set_settings', {
+      previewHwDecode: byId('cfgHwDecode').checked,
+      defaultQuality: byId('cfgDefaultQuality').value,
+    });
     await loadSettings();
-    notify('预览硬解已' + (st.previewHwDecode ? '开启' : '关闭'));
+    notify('预览配置已保存：硬解' + (st.previewHwDecode ? '开启' : '关闭') +
+      '，默认画质 ' + byId('cfgDefaultQuality').selectedOptions[0].textContent);
   } catch (exc) { notify(exc.message || '保存配置失败', true); }
 }
 function selectedTrashIds() {
@@ -854,7 +878,6 @@ function bindEvents() {
   byId('btnPreviewClose').addEventListener('click', closePreview);
   byId('previewQuality').addEventListener('change', ev => {
     previewQuality = ev.target.value;
-    try { localStorage.setItem('st-preview-quality', previewQuality); } catch (_) {}
     renderPreview();
   });
   byId('btnPreviewRetry').addEventListener('click', () => renderPreview());
