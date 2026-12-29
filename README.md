@@ -8,9 +8,9 @@
 
 ```text
 apps/
-├── iscsi/     iSCSI 存储（原样迁入自 zh8416/xmhub-iscsi，版本 1.0.14）
-├── storage/   存储与重复文件治理（版本 0.3.2）
-└── events/    事件通知中心（版本 0.2.3）
+├── iscsi/     iSCSI 存储（原样迁入自 zh8416/xmhub-iscsi，版本 1.0.16）
+├── storage/   存储与重复文件治理（版本 0.3.3）
+└── events/    事件通知中心（版本 0.2.5）
 ```
 
 ## 已收录应用
