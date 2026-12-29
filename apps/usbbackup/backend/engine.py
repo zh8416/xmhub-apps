@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.8'
+VERSION = '1.0.9'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -304,6 +304,56 @@ def browse_dir(owner: str, ref: str = '', mountpoint: str = '') -> dict:
     except OSError:
         pass
     return {'ok': True, 'ref': show, 'path': show, 'entries': entries, 'error': ''}
+
+
+def mkdir_dir(owner: str, ref: str = '', mountpoint: str = '', name: str = '') -> dict:
+    """在当前浏览层新建文件夹；限定在机主数据目录或当前 USB 挂载点内。"""
+    name = str(name or '').strip()
+    if not name or len(name) > 255 or name in ('.', '..') or name.startswith('.'):
+        raise ValueError('文件夹名称无效（1-255 字符，不能以 . 开头）')
+    if any(ch in name for ch in '/\\:*?"<>|\x00') or name != name.strip():
+        raise ValueError('文件夹名称不能包含 / \\ : * ? " < > | 或首尾空格')
+    text = str(ref or '')
+    if text.upper().startswith('USB:'):
+        sub = text[4:].lstrip('/')
+        try:
+            chosen = next(m for m in usb_mounts() if m['mountpoint'] == mountpoint) if mountpoint else _pick_usb_mount()
+        except (StopIteration, ValueError):
+            raise ValueError('当前未检测到 USB 设备')
+        base = Path(chosen['mountpoint']).resolve(strict=False)
+        current = (base / sub).resolve(strict=False)
+        prefix = 'USB:'
+        roots = [base]
+    else:
+        base = default_root(owner).resolve(strict=False)
+        current = (base / text.strip().lstrip('/')).resolve(strict=False)
+        prefix = ''
+        roots = [base]
+    if not any(current == r or r in current.parents for r in roots):
+        raise ValueError('目录超出允许范围')
+    if not current.is_dir():
+        raise ValueError('目录不存在')
+    rel = '' if current == base else str(current)[len(str(base)) + 1:].replace(os.sep, '/')
+    cur = base
+    for part in (rel.split('/') if rel else []):
+        cur = cur / part
+        if cur.is_symlink():
+            raise ValueError('路径包含符号链接，已拒绝创建')
+    target = current / name
+    if target.exists() or target.is_symlink():
+        raise ValueError('同名文件夹已存在')
+    try:
+        target.mkdir(mode=0o775)
+        st = base.stat()
+        try:
+            os.chown(str(target), st.st_uid, st.st_gid)
+        except OSError:
+            pass
+    except OSError as exc:
+        raise ValueError('创建失败：%s' % str(exc)[:120])
+    created = (rel + '/' + name) if rel else name
+    audit(owner, {'kind': 'mkdir_dir', 'ref': prefix + created})
+    return {'ok': True, 'ref': prefix + created, 'message': '已创建文件夹 ' + name}
 
 
 def _infer_direction(source: str, target: str) -> str:

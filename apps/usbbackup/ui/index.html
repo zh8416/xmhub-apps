@@ -105,7 +105,7 @@
               <div class="ub-progress"><div id="runtimeBar"></div></div>
               <div id="runtimeDetail" class="hg-field-hint" style="margin-top:8px">正在统计源文件…</div>
             </div>
-            <footer class="hg-plugin-kicker">插件版本 1.0.8 · USB备份</footer>
+            <footer class="hg-plugin-kicker">插件版本 1.0.9 · USB备份</footer>
           </section>
 
           <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -130,7 +130,7 @@
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
-              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 USB备份</h2><p class="hg-plugin-kicker">版本 1.0.8 · 类群晖 USB Copy 的 USB 导入 / 导出与版本轮换</p></div>
+              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 USB备份</h2><p class="hg-plugin-kicker">版本 1.0.9 · 类群晖 USB Copy 的 USB 导入 / 导出与版本轮换</p></div>
               <div class="hg-plugin-info-list">
                 <p class="hg-field-hint"><strong>设备发现</strong>：自动识别系统挂载在 /mnt 下的 USB 存储，显示卷标、设备、文件系统与容量，支持安全弹出（任务运行中禁止弹出）；不改动系统 udev、syshotplug 与挂载配置。</p>
                 <p class="hg-field-hint"><strong>导入 / 导出与方向锁定</strong>：支持 USB→NAS 导入与 NAS→USB 导出。先确认备份方向，源目录与目标目录即自动锁定在各自一侧，只能逐层点击本侧目录，避免方向与实际路径不一致；读写严格限定在机主数据目录与当前 USB 挂载点内，不接触系统目录。</p>
@@ -217,6 +217,10 @@
               <select id="usbSelect" class="hg-input" style="width:auto;max-width:220px" hidden></select>
             </div>
             <div id="dirCurrent" class="ub-path" style="margin-bottom:8px;display:block;max-width:100%">—</div>
+            <div class="ub-actions" style="margin:0 0 8px;flex-wrap:nowrap">
+              <input id="dirNewName" class="hg-input" style="flex:1 1 auto;min-width:0" maxlength="255" placeholder="输入新文件夹名称" />
+              <button id="btnDirMkdir" class="hg-btn hg-btn-glass hg-btn-sm" type="button">新建文件夹</button>
+            </div>
             <div class="ub-actions" style="margin:0 0 8px">
               <button id="btnDirUp" class="hg-btn hg-btn-glass hg-btn-sm" type="button">上一层</button>
               <div class="ub-spacer"></div>
@@ -246,6 +250,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=1.0.8" defer></script>
+  <script src="app.js?v=1.0.9" defer></script>
 </body>
 </html>

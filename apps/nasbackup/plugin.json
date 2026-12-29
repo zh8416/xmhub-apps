@@ -1,0 +1,15 @@
+{
+  "id": "nasbackup",
+  "name": "多版本备份",
+  "summary": "类群晖 Hyper Backup：内容寻址备份仓库、多版本轮换、版本内文件结构浏览与自选版本还原。",
+  "category": "files",
+  "pluginId": 59108,
+  "port": 19898,
+  "version": "0.1.1",
+  "author": "zh8416",
+  "source": "https://github.com/zh8416/xmhub-apps",
+  "license": "GPL-3.0-or-later",
+  "minHubVersion": "1.3.4",
+  "dataVersion": 1,
+  "architecture": "linux-arm64"
+}

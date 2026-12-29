@@ -58,6 +58,10 @@ def _dispatch(action, owner, data):
     if action == 'browse_dir':
         return engine.browse_dir(owner, str(data.get('ref') or ''),
                                  str(data.get('mountpoint') or ''))
+    if action == 'mkdir_dir':
+        return engine.mkdir_dir(owner, str(data.get('ref') or ''),
+                                str(data.get('mountpoint') or ''),
+                                str(data.get('name') or ''))
     if action == 'operations':
         return {'ok': True, 'items': engine.operations(int(data.get('limit') or 60))}
     if action == 'create_task':
@@ -103,9 +107,9 @@ def application(environ, start_response):
             return _respond(start_response, '400 Bad Request', {'ok': False, 'error': str(exc)})
     else:
         return _respond(start_response, '405 Method Not Allowed', {'ok': False, 'error': 'Method not allowed'})
-    if action not in {'status', 'mount_info', 'browse_dir', 'operations', 'create_task',
-                      'update_task', 'delete_task', 'toggle_task', 'run_task',
-                      'unmount_usb', 'check_trigger'}:
+    if action not in {'status', 'mount_info', 'browse_dir', 'mkdir_dir', 'operations',
+                      'create_task', 'update_task', 'delete_task', 'toggle_task',
+                      'run_task', 'unmount_usb', 'check_trigger'}:
         return _respond(start_response, '404 Not Found', {'ok': False, 'error': '未知操作'})
     try:
         return _respond(start_response, '200 OK', _dispatch(action, owner, data))

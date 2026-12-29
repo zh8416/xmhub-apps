@@ -517,6 +517,20 @@ function bind() {
     }));
   byId('usbSelect').addEventListener('change', () => { dirPath = 'USB:'; loadDir(); });
   byId('btnDirUp').addEventListener('click', dirUp);
+  byId('btnDirMkdir').addEventListener('click', async () => {
+    const name = byId('dirNewName').value.trim();
+    if (!name) { notify('请先填写文件夹名称', true); return; }
+    try {
+      const res = await api('mkdir_dir', {
+        ref: dirPath || (dirRoot === 'usb' ? 'USB:' : ''),
+        mountpoint: dirRoot === 'usb' ? (byId('usbSelect').value || '') : '',
+        name: name,
+      });
+      byId('dirNewName').value = '';
+      notify(res.message || '文件夹已创建');
+      await loadDir();
+    } catch (exc) { notify(exc.message || '创建失败', true); }
+  });
   byId('btnDirPick').addEventListener('click', () => {
     byId(dirFieldId).value = dirPath || (dirRoot === 'usb' ? 'USB:' : '');
     byId('dirModal').hidden = true;
