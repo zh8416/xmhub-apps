@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.6'
+VERSION = '1.0.7'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -576,6 +576,17 @@ def _scan_source(src: Path, filters: dict) -> tuple:
     return count, total
 
 
+def _version_time(stamp: str, fallback: Path) -> float:
+    """从版本目录名中的 17 位时间戳解析备份时间，避免受源目录 mtime 影响。"""
+    try:
+        return datetime.datetime.strptime(stamp[:14], '%Y%m%d%H%M%S').timestamp()
+    except ValueError:
+        try:
+            return fallback.stat().st_mtime
+        except OSError:
+            return 0.0
+
+
 def _latest_version_dir(base: Path, slug: str) -> Path | None:
     """返回同任务最近一次成功的多版本目录，用作硬链接去重基准。"""
     entries = []
@@ -583,7 +594,7 @@ def _latest_version_dir(base: Path, slug: str) -> Path | None:
         for item in base.iterdir():
             m = VERSION_DIR_RE.fullmatch(item.name)
             if m and m.group(1) == slug and item.is_dir() and any(item.iterdir()):
-                entries.append((item.stat().st_mtime, item))
+                entries.append((m.group(2), item))
     except OSError:
         return None
     entries.sort(key=lambda x: x[0], reverse=True)
@@ -611,7 +622,7 @@ def _prune_versions(base: Path, slug: str, keep: int, smart: bool) -> list:
         for item in base.iterdir():
             m = VERSION_DIR_RE.fullmatch(item.name)
             if m and m.group(1) == slug and item.is_dir():
-                entries.append((item.stat().st_mtime, item))
+                entries.append((m.group(2), item))
     except OSError:
         return []
     entries.sort(key=lambda x: x[0], reverse=True)
@@ -622,7 +633,8 @@ def _prune_versions(base: Path, slug: str, keep: int, smart: bool) -> list:
     else:
         now = time.time()
         keep_set, by_day, by_week = set(), {}, {}
-        for mtime, p in entries:
+        for stamp, p in entries:
+            mtime = _version_time(stamp, p)
             age_days = (now - mtime) / 86400.0
             if age_days <= 7:
                 keep_set.add(str(p))
@@ -758,6 +770,10 @@ def execute_task(owner: str, task: dict) -> dict:
             if rc != 0:
                 raise ValueError('rsync 退出码 %d：%s' % (rc, out.strip().splitlines()[-1] if out.strip() else ''))
             if task['mode'] == 'versioned':
+                # rsync -a 会把源目录 mtime 同步到版本目录；这里把版本根目录的
+                # 修改时间校正为实际备份时间，方便在文件管理器中按备份先后识别，
+                # 内部文件与子目录仍保留源文件原始时间。
+                os.utime(target_dir, (started, started))
                 _runtime['stage'] = '清理旧版本'
                 _save_runtime()
                 result['removedVersions'] = _prune_versions(

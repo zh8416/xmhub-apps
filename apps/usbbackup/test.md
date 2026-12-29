@@ -12,7 +12,7 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.6` / `plugin-usbbackup-v1.0.6` |
+| 当前版本 / Release | `1.0.7` / `plugin-usbbackup-v1.0.7` |
 | 安装包 | `usbbackup-1.0.6.mihub`（223,659 bytes），SHA-256 `84eaff955803ce9ba9543011193a7c43fc4005953e33b5b53c50c1f541cf8c3e` |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59107`、`port=19897`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
@@ -53,7 +53,7 @@
 **当前交付级别**：安装、桌面投影、目录浏览、USB 识别、定时多版本备份与实时进度 `实机验收通过`；其余轮换、增量/镜像与删源等业务分支 `待实机验收`。
 
 - [x] 自定义源添加、指纹核对、签名包安装、启动与桌面原生入口投影（`xmhubapp59107`）
-- [x] 在线源升级 1.0.0 → 1.0.1 → 1.0.2 → 1.0.3 → 1.0.4 → 1.0.5 → 1.0.6 成功，服务 active，桌面投影保留
+- [x] 在线源升级 1.0.0 → 1.0.1 → 1.0.2 → 1.0.3 → 1.0.4 → 1.0.5 → 1.0.6 → 1.0.7 成功，服务 active，桌面投影保留
 - [x] 概览页 USB 设备卡片与任务概况渲染；未插盘时显示「未检测到 USB 设备」
 - [x] 目录选择器逐层浏览 NAS 数据目录，返回真实子目录（修复 `browse_dir` 漏 `ok` 导致的「操作失败」）
 - [x] 实机 USB 识别：`/dev/sdc1` 以 `ntfs3` 挂载于 `/mnt/usb-*`，设备卡片正确显示容量与可用空间
