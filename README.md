@@ -10,7 +10,8 @@
 apps/
 ├── iscsi/     iSCSI 存储（原样迁入自 zh8416/xmhub-iscsi，版本 1.0.16）
 ├── storage/   存储与重复文件治理（版本 0.3.3）
-└── events/    事件通知中心（版本 0.2.5）
+├── events/    事件通知中心（版本 0.2.5）
+└── usbbackup/ USB备份（版本 1.0.0）
 ```
 
 ## 已收录应用
@@ -20,6 +21,7 @@ apps/
 | `apps/iscsi` | iSCSI 存储 | Target / LUN / CHAP / 在线会话管理，原仓库工作树内容原样保留 |
 | `apps/storage` | 存储与重复文件治理 | 空间占用、重复文件、大文件、自建回收站、逐层目录选择与 NAS VPU 硬解预览 |
 | `apps/events` | 事件通知中心 | 日志中文归纳、活跃告警、PushPlus 与 Webhook 通知渠道 |
+| `apps/usbbackup` | USB备份 | 类群晖 USB Copy：插入即备份、定时与手动执行，增量/镜像/多版本与 Smart Recycle 轮换 |
 
 设备软件源：`https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json`（由 Hub 读取 `catalog` 分支）。
 
