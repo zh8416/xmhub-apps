@@ -105,7 +105,7 @@
               <div class="ub-progress"><div id="runtimeBar"></div></div>
               <div id="runtimeDetail" class="hg-field-hint" style="margin-top:8px">正在统计源文件…</div>
             </div>
-            <footer class="hg-plugin-kicker">插件版本 1.0.3 · USB备份</footer>
+            <footer class="hg-plugin-kicker">插件版本 1.0.4 · USB备份</footer>
           </section>
 
           <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -136,7 +136,7 @@
                 <p class="hg-field-hint"><strong>增量模式</strong>：仅同步新增与变更文件，可按后缀、大小、隐藏文件过滤，冲突可选跳过、覆盖或保留双方。</p>
                 <p class="hg-field-hint"><strong>镜像模式</strong>：以源目录为准同步目标，目标多余文件会被删除；请务必确认目标路径。</p>
                 <p class="hg-field-hint"><strong>多版本 + Smart Recycle</strong>：每次执行生成带时间戳的独立版本目录，7 天内全保留、7–30 天每天保留最新一份、更早每周保留最新一份，并受最大份数约束；只清理本插件创建的版本目录。</p>
-                <p class="hg-field-hint"><strong>触发方式</strong>：插入即备份（可限定 USB 卷标）、每日/每周定时、手动立即执行。后台每 4 秒检测挂载变化，不改动系统 udev 与挂载配置。</p>
+                <p class="hg-field-hint"><strong>触发方式</strong>：插入即备份（可限定 USB 卷标）、每日/每周定时、手动立即执行。后台每 4 秒检测挂载变化，仅插件运行期间新接入的 U 盘会触发（重启服务不会补跑），不改动系统 udev 与挂载配置。</p>
                 <p class="hg-field-hint"><strong>安全边界</strong>：「复制后删除源」仅允许 USB 导入 + 增量/镜像模式，且逐文件校验目标存在且大小一致后才删除；运行期间禁止弹出 USB。</p>
               </div>
             </section>
@@ -244,6 +244,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=1.0.3" defer></script>
+  <script src="app.js?v=1.0.4" defer></script>
 </body>
 </html>

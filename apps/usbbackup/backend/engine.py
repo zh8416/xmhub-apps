@@ -19,12 +19,13 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.3'
+VERSION = '1.0.4'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
 OPS_FILE = STATE / 'operations.jsonl'
 RUNTIME_FILE = STATE / 'runtime.json'
+SEEN_FILE = STATE / 'usb-seen.json'
 USER_RE = re.compile(r'^u\d+$')
 USB_LABEL_RE = re.compile(r'^[A-Za-z0-9_\-\u4e00-\u9fff .]{1,64}$')
 VERSION_DIR_RE = re.compile(r'^(.+)-(\d{17})\.usbbackup$')
@@ -789,13 +790,52 @@ def check_trigger(owner: str, hotplug: bool = False) -> None:
 _last_mounts = []
 
 
+def _load_seen_mounts():
+    """读取已见过的 USB 挂载点基线；文件不存在或损坏时返回 None。"""
+    try:
+        data = json.loads(SEEN_FILE.read_text(encoding='utf-8'))
+        if isinstance(data, list):
+            return [str(x) for x in data]
+    except (OSError, ValueError):
+        pass
+    return None
+
+
+def _save_seen_mounts(points: list) -> None:
+    try:
+        _atomic_write(SEEN_FILE, json.dumps(points, ensure_ascii=False))
+    except OSError as exc:
+        log('save usb baseline failed: %s' % exc)
+
+
+def _init_seen_mounts() -> None:
+    """首次启动或升级后，以当前已挂载 USB 为基线，避免重启服务误触发「插入即备份」。"""
+    global _last_mounts
+    seen = _load_seen_mounts()
+    current = [m['mountpoint'] for m in usb_mounts()]
+    if seen is None:
+        _last_mounts = current
+        _save_seen_mounts(current)
+        log('usb baseline initialized: ' + (', '.join(current) or 'none'))
+    else:
+        _last_mounts = seen
+        if seen != current:
+            _last_mounts = current
+            _save_seen_mounts(current)
+            log('usb baseline synced: ' + (', '.join(current) or 'none'))
+
+
 def _daemon_loop() -> None:
     global _last_mounts
+    _init_seen_mounts()
     while True:
         try:
             current = usb_mounts()
-            fresh = [m['mountpoint'] for m in current if m['mountpoint'] not in _last_mounts]
-            _last_mounts = [m['mountpoint'] for m in current]
+            points = [m['mountpoint'] for m in current]
+            fresh = [p for p in points if p not in _last_mounts]
+            if points != _last_mounts:
+                _last_mounts = points
+                _save_seen_mounts(points)
             if fresh:
                 log('usb mounted: ' + ', '.join(fresh))
                 check_trigger(_owner, hotplug=True)
@@ -815,6 +855,7 @@ def status(owner: str) -> dict:
                          'hotplug': True, 'schedule': True, 'smartRecycle': True},
         'ownerRoot': str(default_root(owner)),
         'mounts': mounts,
+        'seenMounts': list(_last_mounts),
         'tasks': tasks,
         'runtime': dict(_runtime),
         'summary': {
