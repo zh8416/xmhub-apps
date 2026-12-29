@@ -851,9 +851,9 @@ DEFAULT_QUALITY_OPTIONS = ('direct',) + tuple(QUALITY_PRESETS.keys())
 
 
 def read_settings(owner: str) -> dict:
-    """返回插件配置；默认开启预览硬解，默认预览画质为 720p。"""
-    enabled = True
-    quality = DEFAULT_QUALITY
+    """返回插件配置；默认关闭 NAS 代理转码，默认原片直出。"""
+    enabled = False
+    quality = 'direct'
     path = settings_file(owner)
     if path.is_file():
         try:

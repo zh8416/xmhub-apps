@@ -13,7 +13,7 @@ let previewItems = [], previewIndex = 0, confirmCallback = null, copyPathText = 
 let previewBlobUrl = '', pathDeleteRel = '', scopeOptions = [], activeScopeRow = null;
 let videoPlayer = null;
 let previewToken = 0, previewPollTimer = null, dirPath = '';
-let previewQuality = '720p', defaultQuality = '720p';
+const PREVIEW_QUALITY = 'direct';
 
 function detectChannel() {
   const path = (window.location && window.location.pathname) || '';
@@ -240,12 +240,6 @@ async function openPreview(items, index) {
   previewItems = items || [];
   previewIndex = Math.max(0, Math.min(index || 0, previewItems.length - 1));
   byId('previewModal').hidden = false;
-  try {
-    const st = await api('get_settings');
-    defaultQuality = st.defaultQuality || '720p';
-  } catch (_) {}
-  if (byId('previewModal').hidden) return;
-  previewQuality = defaultQuality;
   renderPreview();
 }
 function fmtDuration(sec) {
@@ -530,19 +524,16 @@ async function renderPreview() {
   stopMedia();
   const token = previewToken;
   byId('previewTitle').textContent = item.name || item.displayPath || '预览';
-  byId('previewQuality').value = previewQuality;
   const body = byId('previewBody');
   const rel = item.displayPath || (item.trashName ? '.xmhub-trash/' + item.trashName : '');
   const mediaUrl = apiAsset('media?path=' + encodeURIComponent(rel));
   if (item.isImage) {
     body.innerHTML = '<img class="st-player" src="' + esc(mediaUrl) + '" alt="" />';
     byId('previewHint').textContent = '原图预览';
-    byId('previewQuality').disabled = true;
   } else if (item.isVideo) {
-    byId('previewQuality').disabled = false;
     const sizeBytes = Number(item.sizeBytes || item.size || 0);
     let plan;
-    try { plan = await api('preview_plan', { path: rel, quality: previewQuality }); }
+    try { plan = await api('preview_plan', { path: rel, quality: PREVIEW_QUALITY }); }
     catch (exc) {
       if (token !== previewToken) return;
       byId('previewHint').textContent = '无法获取预览方案：' + (exc.message || exc);
@@ -557,7 +548,7 @@ async function renderPreview() {
       pollPreview(plan, rel, sizeBytes, token);
     } else if (plan.action === 'proxy') {
       playVideoSource(apiAsset('proxy?key=' + encodeURIComponent(plan.key)),
-        plan.proxySize || 0, 'NAS 代理（' + (plan.qualityLabel || previewQuality) + '）',
+        plan.proxySize || 0, 'NAS 代理（' + (plan.qualityLabel || PREVIEW_QUALITY) + '）',
         plan.reason || '', token,
         { duration: plan.duration, key: plan.key, path: rel });
     } else {
@@ -566,7 +557,6 @@ async function renderPreview() {
         { duration: plan.duration, path: rel });
     }
   } else {
-    byId('previewQuality').disabled = true;
     body.innerHTML = '<p class="hg-field-hint">该文件不支持预览。</p>';
     byId('previewHint').textContent = '';
   }
@@ -849,38 +839,6 @@ async function saveFiletypes() {
     await refreshAll(true);
   } catch (exc) { notify(exc.message || '保存文件类型失败', true); }
 }
-async function loadSettings() {
-  try {
-    const st = await api('get_settings');
-    const check = byId('cfgHwDecode');
-    const state = byId('cfgHwState');
-    const pill = byId('cfgPill');
-    check.checked = Boolean(st.previewHwDecode);
-    check.disabled = !st.hwDecodeAvailable;
-    byId('cfgDefaultQuality').value = st.defaultQuality || '720p';
-    defaultQuality = st.defaultQuality || '720p';
-    state.textContent = !st.hwDecodeAvailable ? '设备不支持'
-      : (st.previewHwDecode ? '已开启' : '已关闭');
-    state.className = 'hg-dm-status-pill ' +
-      (!st.hwDecodeAvailable ? 'hg-pill-warn' : st.previewHwDecode ? 'hg-pill-ok' : 'hg-pill-neutral');
-    pill.textContent = !st.hwDecodeAvailable ? '硬解不可用'
-      : (st.previewHwDecode ? '硬解已开启' : '硬解已关闭');
-    pill.className = state.className;
-  } catch (exc) {
-    byId('cfgPill').textContent = '读取失败';
-  }
-}
-async function saveSettings() {
-  try {
-    const st = await api('set_settings', {
-      previewHwDecode: byId('cfgHwDecode').checked,
-      defaultQuality: byId('cfgDefaultQuality').value,
-    });
-    await loadSettings();
-    notify('预览配置已保存：硬解' + (st.previewHwDecode ? '开启' : '关闭') +
-      '，默认画质 ' + byId('cfgDefaultQuality').selectedOptions[0].textContent);
-  } catch (exc) { notify(exc.message || '保存配置失败', true); }
-}
 function selectedTrashIds() {
   return Array.from(doc.querySelectorAll('[data-trash-id]:checked')).map(el => el.getAttribute('data-trash-id'));
 }
@@ -976,7 +934,6 @@ function bindEvents() {
   });
   byId('btnDirSelect').addEventListener('click', selectCurrentDir);
   byId('btnSaveFiletypes').addEventListener('click', () => saveFiletypes());
-  byId('btnSaveSettings').addEventListener('click', () => saveSettings());
   byId('btnPathClose').addEventListener('click', () => { byId('pathModal').hidden = true; });
   byId('btnCopyPath').addEventListener('click', () => {
     if (navigator.clipboard && copyPathText) navigator.clipboard.writeText(copyPathText).then(() => notify('已复制绝对路径'));
@@ -994,10 +951,6 @@ function bindEvents() {
     });
   });
   byId('btnPreviewClose').addEventListener('click', closePreview);
-  byId('previewQuality').addEventListener('change', ev => {
-    previewQuality = ev.target.value;
-    renderPreview();
-  });
   byId('btnPreviewRetry').addEventListener('click', () => renderPreview());
   byId('btnPreviewPrev').addEventListener('click', () => { previewIndex = Math.max(0, previewIndex - 1); renderPreview(); });
   byId('btnPreviewNext').addEventListener('click', () => { previewIndex = Math.min(previewItems.length - 1, previewIndex + 1); renderPreview(); });
@@ -1035,7 +988,6 @@ function bindEvents() {
 async function boot() {
   try { initShell(); } catch (exc) { showError('界面初始化异常：' + (exc.message || exc)); }
   try { bindEvents(); } catch (exc) { showError('事件绑定异常：' + (exc.message || exc)); }
-  await loadSettings();
   await refreshAll(false);
 }
 if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', boot);
