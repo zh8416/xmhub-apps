@@ -11,7 +11,7 @@ apps/
 ├── iscsi/     iSCSI 存储（版本 1.0.16）
 ├── storage/   存储与重复文件治理（版本 0.3.4）
 ├── events/    事件通知中心（版本 0.2.5）
-└── usbbackup/ USB备份（版本 1.0.4）
+└── usbbackup/ USB备份（版本 1.0.5）
 ```
 
 ## 已收录应用

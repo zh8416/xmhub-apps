@@ -282,6 +282,8 @@ function renderLogs() {
     let body = '';
     if (isRun) {
       body = infoRow('文件 / 传输量', esc(r.files || 0) + ' 个 / ' + esc(r.bytesText || '0 B')) +
+        (r.linkDedup ? infoRow('硬链接复用', esc(r.linkedFiles || 0) + ' 个文件（基准：' + esc(r.linkDest || '') + '）') : '') +
+        (r.dedupNote ? infoRow('去重说明', esc(r.dedupNote)) : '') +
         infoRow('耗时', esc(r.duration || 0) + ' 秒') +
         (r.removedVersions && r.removedVersions.length
           ? infoRow('轮换清理', esc(r.removedVersions.join('、'))) : '') +

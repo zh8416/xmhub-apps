@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.4'
+VERSION = '1.0.5'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -471,7 +471,7 @@ def _ext_list(text: str) -> list:
     return out
 
 
-def _rsync_cmd(src: Path, dst: Path, task: dict, stamp: str) -> list:
+def _rsync_cmd(src: Path, dst: Path, task: dict, stamp: str, link_dest: str = '') -> list:
     filters = task['filters']
     cmd = ['rsync', '-a', '--no-inc-recursive', '--stats', '--info=progress2']
     if not filters.get('includeHidden'):
@@ -488,6 +488,8 @@ def _rsync_cmd(src: Path, dst: Path, task: dict, stamp: str) -> list:
     if filters.get('maxSizeMB'):
         cmd.append('--max-size=%d' % (int(filters['maxSizeMB']) * 1024 * 1024))
     if task['mode'] == 'versioned':
+        if link_dest:
+            cmd.append('--link-dest=' + link_dest)
         return cmd + [str(src) + '/', str(dst) + '/']
     if task['conflict'] == 'skip':
         cmd.append('--ignore-existing')
@@ -514,10 +516,15 @@ def _parse_num_bytes(text: str) -> int:
 
 
 def _parse_stats(text: str) -> dict:
-    stats = {'files': 0, 'bytes': 0}
+    stats = {'files': 0, 'bytes': 0, 'regular': 0}
     for line in text.splitlines():
         line = line.strip()
-        if line.startswith('Number of regular files transferred:'):
+        if line.startswith('Number of regular files:'):
+            try:
+                stats['regular'] = int(line.split(':', 1)[1].split('(', 1)[0].strip().replace(',', ''))
+            except ValueError:
+                pass
+        elif line.startswith('Number of regular files transferred:'):
             try:
                 stats['files'] = int(line.split(':', 1)[1].strip().replace(',', ''))
             except ValueError:
@@ -560,6 +567,35 @@ def _scan_source(src: Path, filters: dict) -> tuple:
     except OSError:
         pass
     return count, total
+
+
+def _latest_version_dir(base: Path, slug: str) -> Path | None:
+    """返回同任务最近一次成功的多版本目录，用作硬链接去重基准。"""
+    entries = []
+    try:
+        for item in base.iterdir():
+            m = VERSION_DIR_RE.fullmatch(item.name)
+            if m and m.group(1) == slug and item.is_dir() and any(item.iterdir()):
+                entries.append((item.stat().st_mtime, item))
+    except OSError:
+        return None
+    entries.sort(key=lambda x: x[0], reverse=True)
+    return entries[0][1] if entries else None
+
+
+def _hardlink_supported(folder: Path) -> bool:
+    """在目标目录内实测硬链接能力，兼容 exFAT / FAT32 等不支持的文件系统。"""
+    a = folder / '.hl-probe-a'
+    b = folder / '.hl-probe-b'
+    try:
+        a.write_bytes(b'x')
+        os.link(a, b)
+        return True
+    except OSError:
+        return False
+    finally:
+        b.unlink(missing_ok=True)
+        a.unlink(missing_ok=True)
 
 
 def _prune_versions(base: Path, slug: str, keep: int, smart: bool) -> list:
@@ -643,6 +679,7 @@ def execute_task(owner: str, task: dict) -> dict:
         _runtime = {'running': True, 'taskId': task['id'], 'name': task['name'],
                     'startedAt': int(started), 'stage': '校验路径', 'progress': progress}
         _save_runtime()
+        target_dir = None
         try:
             src, src_ref = resolve_ref(owner, task['source'], task['usbLabel'])
             dst, dst_ref = resolve_ref(owner, task['target'], task['usbLabel'])
@@ -660,17 +697,27 @@ def execute_task(owner: str, task: dict) -> dict:
             result['totalFiles'] = total_files
             result['totalBytes'] = total_bytes
             progress.update(totalFiles=total_files, totalBytes=total_bytes)
+            link_dest = ''
             if task['mode'] == 'versioned':
                 dst.mkdir(parents=True, exist_ok=True)
+                prev_dir = _latest_version_dir(dst, task['id'])
                 now = datetime.datetime.now()
                 version_stamp = now.strftime('%Y%m%d%H%M%S') + '%03d' % (now.microsecond // 1000)
                 target_dir = dst / ('%s-%s.usbbackup' % (task['id'], version_stamp))
                 target_dir.mkdir(parents=True, exist_ok=False)
                 result['versionDir'] = str(target_dir)
+                if prev_dir is not None and _hardlink_supported(target_dir):
+                    link_dest = str(prev_dir)
+                    result['linkDedup'] = True
+                    result['linkDest'] = prev_dir.name
+                else:
+                    result['linkDedup'] = False
+                    result['dedupNote'] = ('目标文件系统不支持硬链接，已全量复制'
+                                           if prev_dir is not None else '首次备份，全量复制')
             else:
                 dst.mkdir(parents=True, exist_ok=True)
                 target_dir = dst
-            cmd = _rsync_cmd(src, target_dir, task, stamp)
+            cmd = _rsync_cmd(src, target_dir, task, stamp, link_dest)
             _runtime['stage'] = '正在复制'
             _save_runtime()
 
@@ -698,6 +745,8 @@ def execute_task(owner: str, task: dict) -> dict:
             result['files'] = stats['files']
             result['bytes'] = stats['bytes']
             result['bytesText'] = _fmt_size(stats['bytes'])
+            if result.get('linkDedup'):
+                result['linkedFiles'] = max(0, stats['regular'] - stats['files'])
             progress.update(doneFiles=stats['files'], doneBytes=stats['bytes'], percent=100)
             if rc != 0:
                 raise ValueError('rsync 退出码 %d：%s' % (rc, out.strip().splitlines()[-1] if out.strip() else ''))
@@ -718,6 +767,9 @@ def execute_task(owner: str, task: dict) -> dict:
         except Exception as exc:
             result['ok'] = False
             result['error'] = str(exc)
+            if target_dir is not None and target_dir.name.endswith('.usbbackup'):
+                shutil.rmtree(target_dir, ignore_errors=True)
+                result.pop('versionDir', None)
             log('task %s failed: %s' % (task['id'], exc))
         finally:
             result['duration'] = round(time.time() - started, 1)
