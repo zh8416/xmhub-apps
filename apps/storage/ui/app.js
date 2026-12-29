@@ -267,12 +267,13 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     '<div class="st-vp">' +
     '<div class="st-vp-stage">' +
     '<video class="st-player" preload="auto" playsinline></video>' +
+    '</div>' +
     '<div class="st-vp-bar">' +
     '<button type="button" class="st-vp-mute" title="静音">🔊</button>' +
     '<input type="range" class="st-vp-seek" min="0" max="1000" value="0" step="1" aria-label="播放进度" />' +
     '<span class="st-vp-time">00:00 / ' + fmtDuration(total) + '</span>' +
     '<button type="button" class="st-vp-full" title="全屏">⛶</button>' +
-    '</div></div></div>';
+    '</div></div>';
   const wrap = body.querySelector('.st-vp');
   const stage = body.querySelector('.st-vp-stage');
   const video = body.querySelector('video');
@@ -282,15 +283,16 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   const full = body.querySelector('.st-vp-full');
   const p = { token, video, seek, timeEl, total, offset: 0, segmentDuration: 0,
               seeking: false, wasPlaying: false, small, blobUrl: '',
-              controller: null, busy: false, src, key, rel };
+              controller: null, busy: false, src, key, rel,
+              nextBlob: null, prefetching: false };
   videoPlayer = p;
 
+  const bar = body.querySelector('.st-vp-bar');
   function fitStage() {
     if (videoPlayer !== p) return;
-    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-    if (fsEl === stage) return;
     const availW = Math.max(160, wrap.clientWidth || (window.innerWidth - 32));
-    const availH = Math.max(120, wrap.clientHeight || (window.innerHeight - 240));
+    const barH = (bar.offsetHeight || 36) + 8;
+    const availH = Math.max(120, (wrap.clientHeight || (window.innerHeight - 240)) - barH);
     const ratio = (video.videoWidth > 0 && video.videoHeight > 0)
       ? (video.videoWidth / video.videoHeight) : 16 / 9;
     let w = availW, h = w / ratio;
@@ -300,7 +302,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   }
   function syncFullscreen() {
     if (videoPlayer !== p) return;
-    const on = (document.fullscreenElement || document.webkitFullscreenElement) === stage;
+    const on = (document.fullscreenElement || document.webkitFullscreenElement) === wrap;
     full.textContent = on ? '✕ 退出' : '⛶';
     full.title = on ? '退出全屏' : '全屏';
     requestAnimationFrame(fitStage);
@@ -338,17 +340,38 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     video.load();
     safePlay(autoplay);
   }
+  function segmentUrl(target) {
+    const qs = p.key ? ('key=' + encodeURIComponent(p.key)) : ('path=' + encodeURIComponent(p.rel));
+    return apiAsset('segment?' + qs + '&start=' + encodeURIComponent(Math.max(0, target).toFixed(2)));
+  }
+  async function prefetchNext() {
+    if (videoPlayer !== p || small || p.busy || p.prefetching || p.nextBlob ||
+        p.segmentDuration <= 0 || p.total <= 0) return;
+    const nextOffset = p.offset + p.segmentDuration;
+    if (nextOffset >= p.total - 1) return;
+    p.prefetching = true;
+    try {
+      const resp = await fetch(segmentUrl(nextOffset), { credentials: 'include', cache: 'no-store' });
+      if (!resp.ok) return;
+      const segDur = Number(resp.headers.get('X-Video-Duration') || 0);
+      const blob = await resp.blob();
+      if (token !== previewToken || videoPlayer !== p) return;
+      p.nextBlob = { blob, offset: nextOffset, segDur: segDur || p.segmentDuration };
+    } catch (_) {} finally {
+      p.prefetching = false;
+    }
+  }
   async function loadSegment(target, autoplay) {
     if (p.busy || videoPlayer !== p) return;
     p.busy = true;
     p.seeking = true;
+    p.nextBlob = null;
     video.pause();
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(target / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
     if (p.controller) p.controller.abort();
     p.controller = new AbortController();
-    const qs = p.key ? ('key=' + encodeURIComponent(p.key)) : ('path=' + encodeURIComponent(p.rel));
-    const url = apiAsset('segment?' + qs + '&start=' + encodeURIComponent(Math.max(0, target).toFixed(2)));
+    const url = segmentUrl(target);
     try {
       const resp = await fetch(url, { credentials: 'include', cache: 'no-store', signal: p.controller.signal });
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
@@ -368,12 +391,26 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       p.busy = false;
     }
   }
-  video.addEventListener('timeupdate', updateProgress);
+  video.addEventListener('timeupdate', () => {
+    updateProgress();
+    if (!p.seeking && !small && p.segmentDuration > 0 &&
+        video.currentTime >= p.segmentDuration - 2.5) prefetchNext();
+  });
   video.addEventListener('loadedmetadata', () => { fitStage(); updateProgress(); });
   video.addEventListener('ended', () => {
     if (videoPlayer !== p || small || p.total <= 0) return;
+    const next = p.nextBlob;
     const cur = p.offset + (video.currentTime || 0);
-    if (cur < p.total - 2) loadSegment(cur, true);
+    if (next && next.offset >= cur - 1) {
+      p.nextBlob = null;
+      p.segmentDuration = next.segDur || p.segmentDuration;
+      applyBlob(next.blob, next.offset, true);
+      p.seeking = false;
+      updateProgress();
+      prefetchNext();
+    } else if (cur < p.total - 2) {
+      loadSegment(cur, true);
+    }
   });
   function seekBy(delta) {
     const cur = p.offset + (video.currentTime || 0);
@@ -449,12 +486,12 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       syncFullscreen();
       return;
     }
-    if (stage.requestFullscreen) {
-      stage.requestFullscreen().catch(() => {
+    if (wrap.requestFullscreen) {
+      wrap.requestFullscreen().catch(() => {
         if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
       });
-    } else if (stage.webkitRequestFullscreen) {
-      stage.webkitRequestFullscreen();
+    } else if (wrap.webkitRequestFullscreen) {
+      wrap.webkitRequestFullscreen();
     } else if (video.webkitEnterFullscreen) {
       video.webkitEnterFullscreen();
     }
