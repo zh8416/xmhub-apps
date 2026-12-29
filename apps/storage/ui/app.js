@@ -252,6 +252,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   body.innerHTML =
     '<div class="st-vp">' +
     '<video class="st-player" preload="auto" playsinline></video>' +
+    '<div class="st-vp-loading" hidden>正在定位…</div>' +
     '<div class="st-vp-bar">' +
     '<button type="button" data-vp="toggle">▶ 播放</button>' +
     '<input type="range" class="st-vp-seek" min="0" max="1000" value="0" step="1" aria-label="播放进度" />' +
@@ -261,17 +262,19 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     '</div></div>';
   const wrap = body.querySelector('.st-vp');
   const video = body.querySelector('video');
+  const overlay = body.querySelector('.st-vp-loading');
   const seek = body.querySelector('.st-vp-seek');
   const timeEl = body.querySelector('.st-vp-time');
   const toggle = body.querySelector('[data-vp="toggle"]');
   const mute = body.querySelector('[data-vp="mute"]');
   const full = body.querySelector('[data-vp="full"]');
-  const p = { token, video, seek, timeEl, total, offset: 0, small, blobUrl: '',
+  const p = { token, video, seek, timeEl, total, offset: 0, segmentDuration: 0,
+              seeking: false, wasPlaying: false, small, blobUrl: '',
               controller: null, busy: false, src, key, rel };
   videoPlayer = p;
 
   function updateProgress() {
-    if (videoPlayer !== p) return;
+    if (videoPlayer !== p || p.seeking) return;
     const cur = p.offset + (video.currentTime || 0);
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(cur / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(cur) + ' / ' + fmtDuration(p.total);
@@ -284,11 +287,15 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     video.src = p.blobUrl;
     video.load();
     if (autoplay) video.play().catch(() => {});
-    updateProgress();
   }
   async function loadSegment(target, autoplay) {
     if (p.busy || videoPlayer !== p) return;
     p.busy = true;
+    p.seeking = true;
+    video.pause();
+    overlay.hidden = false;
+    seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(target / p.total * 1000)))) : '0';
+    timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
     if (p.controller) p.controller.abort();
     p.controller = new AbortController();
     hint.textContent = modeLabel + ' · 正在定位到 ' + fmtDuration(target) + '…';
@@ -297,13 +304,21 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     try {
       const resp = await fetch(url, { credentials: 'include', cache: 'no-store', signal: p.controller.signal });
       if (!resp.ok) throw new Error('HTTP ' + resp.status);
+      const segDur = Number(resp.headers.get('X-Video-Duration') || 0);
       const blob = await resp.blob();
       if (token !== previewToken || videoPlayer !== p) return;
+      if (segDur > 0) p.segmentDuration = segDur;
       applyBlob(blob, target, autoplay);
+      p.seeking = false;
+      overlay.hidden = true;
+      updateProgress();
       hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，拖动进度条可自由跳转') +
         '；关闭弹窗将立即停止播放。';
     } catch (exc) {
       if ((exc && exc.name === 'AbortError') || token !== previewToken || videoPlayer !== p) return;
+      p.seeking = false;
+      overlay.hidden = true;
+      updateProgress();
       hint.textContent = '片段加载失败：' + (exc.message || exc);
     } finally {
       p.busy = false;
@@ -325,16 +340,27 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   });
   seek.addEventListener('input', () => {
     if (videoPlayer !== p || p.total <= 0) return;
-    timeEl.textContent = fmtDuration(Number(seek.value) / 1000 * p.total) + ' / ' + fmtDuration(p.total);
+    if (!p.seeking) { p.wasPlaying = !video.paused; p.seeking = true; video.pause(); }
+    const target = Number(seek.value) / 1000 * p.total;
+    timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
   });
   seek.addEventListener('change', () => {
     if (videoPlayer !== p || p.total <= 0) return;
     const target = Number(seek.value) / 1000 * p.total;
-    if (small) {
-      if (!video.src) return;
-      video.currentTime = target;
+    const autoplay = p.wasPlaying;
+    if (small || (p.segmentDuration > 0 &&
+                  target >= p.offset - 0.5 && target <= p.offset + p.segmentDuration - 0.3)) {
+      p.seeking = false;
+      if (video.src) {
+        video.currentTime = small ? target : Math.max(0, target - p.offset);
+        if (autoplay) video.play().catch(() => {});
+      } else {
+        loadSegment(target, autoplay);
+        return;
+      }
+      updateProgress();
     } else {
-      loadSegment(target, !video.paused);
+      loadSegment(target, autoplay);
     }
   });
   mute.addEventListener('click', () => {
@@ -352,6 +378,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
       .then(blob => {
         if (token !== previewToken || videoPlayer !== p) return;
         applyBlob(blob, 0, false);
+        updateProgress();
         hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
           '；关闭弹窗将立即停止播放。';
       })

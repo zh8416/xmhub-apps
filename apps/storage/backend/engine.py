@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.3.5'
+VERSION = '0.3.6'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
@@ -987,9 +987,10 @@ def _run_hw_transcode(full: Path, key: str, info: dict, quality: str):
     preset = QUALITY_PRESETS.get(quality, QUALITY_PRESETS[DEFAULT_QUALITY])
     duration = max(1, int(info.get('duration') or 0))
     target = min(PROXY_MAX_DURATION, duration)
-    cmd = ['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-progress', 'pipe:1', '-nostats',
+    cmd = ['ffmpeg', '-nostdin', '-y', '-loglevel', 'error', '-threads', '4',
+           '-progress', 'pipe:1', '-nostats',
            '-i', str(full), '-an', '-map', '0:v:0',
-           '-vf', 'scale=min(%d\\,iw):-2' % preset['width'],
+           '-vf', 'scale=min(%d\\,iw):-2:flags=fast_bilinear' % preset['width'],
            '-c:v', 'h264_v4l2m2m', '-b:v', preset['bitrate'], '-pix_fmt', 'yuv420p',
            '-t', str(PROXY_MAX_DURATION), str(tmp_video)]
     proc = None
