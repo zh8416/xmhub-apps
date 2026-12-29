@@ -206,9 +206,18 @@ function openConfirm(title, text, callback) {
 function stopMedia() {
   previewToken += 1;
   if (previewPollTimer) { clearTimer(previewPollTimer); previewPollTimer = null; }
+  if (document.fullscreenElement || document.webkitFullscreenElement) {
+    if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+    else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+  }
   if (videoPlayer) {
     if (videoPlayer.controller) videoPlayer.controller.abort();
     if (videoPlayer.blobUrl) URL.revokeObjectURL(videoPlayer.blobUrl);
+    if (videoPlayer.onResize) window.removeEventListener('resize', videoPlayer.onResize);
+    if (videoPlayer.onFullscreen) {
+      document.removeEventListener('fullscreenchange', videoPlayer.onFullscreen);
+      document.removeEventListener('webkitfullscreenchange', videoPlayer.onFullscreen);
+    }
     videoPlayer = null;
   }
   const body = byId('previewBody');
@@ -258,13 +267,12 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     '<div class="st-vp">' +
     '<div class="st-vp-stage">' +
     '<video class="st-player" preload="auto" playsinline></video>' +
-    '<button type="button" class="st-vp-corner st-vp-mute" title="静音">🔊</button>' +
-    '<button type="button" class="st-vp-corner st-vp-full" title="全屏">⛶</button>' +
-    '</div>' +
     '<div class="st-vp-bar">' +
+    '<button type="button" class="st-vp-mute" title="静音">🔊</button>' +
     '<input type="range" class="st-vp-seek" min="0" max="1000" value="0" step="1" aria-label="播放进度" />' +
     '<span class="st-vp-time">00:00 / ' + fmtDuration(total) + '</span>' +
-    '</div></div>';
+    '<button type="button" class="st-vp-full" title="全屏">⛶</button>' +
+    '</div></div></div>';
   const wrap = body.querySelector('.st-vp');
   const stage = body.querySelector('.st-vp-stage');
   const video = body.querySelector('video');
@@ -276,6 +284,33 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
               seeking: false, wasPlaying: false, small, blobUrl: '',
               controller: null, busy: false, src, key, rel };
   videoPlayer = p;
+
+  function fitStage() {
+    if (videoPlayer !== p) return;
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl === stage) return;
+    const availW = Math.max(160, wrap.clientWidth || (window.innerWidth - 32));
+    const availH = Math.max(120, wrap.clientHeight || (window.innerHeight - 240));
+    const ratio = (video.videoWidth > 0 && video.videoHeight > 0)
+      ? (video.videoWidth / video.videoHeight) : 16 / 9;
+    let w = availW, h = w / ratio;
+    if (h > availH) { h = availH; w = h * ratio; }
+    stage.style.width = Math.round(w) + 'px';
+    stage.style.height = Math.round(h) + 'px';
+  }
+  function syncFullscreen() {
+    if (videoPlayer !== p) return;
+    const on = (document.fullscreenElement || document.webkitFullscreenElement) === stage;
+    full.textContent = on ? '✕ 退出' : '⛶';
+    full.title = on ? '退出全屏' : '全屏';
+    requestAnimationFrame(fitStage);
+  }
+  p.onResize = fitStage;
+  p.onFullscreen = syncFullscreen;
+  window.addEventListener('resize', fitStage);
+  document.addEventListener('fullscreenchange', syncFullscreen);
+  document.addEventListener('webkitfullscreenchange', syncFullscreen);
+  requestAnimationFrame(fitStage);
 
   function updateProgress() {
     if (videoPlayer !== p || p.seeking) return;
@@ -334,7 +369,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     }
   }
   video.addEventListener('timeupdate', updateProgress);
-  video.addEventListener('loadedmetadata', updateProgress);
+  video.addEventListener('loadedmetadata', () => { fitStage(); updateProgress(); });
   video.addEventListener('ended', () => {
     if (videoPlayer !== p || small || p.total <= 0) return;
     const cur = p.offset + (video.currentTime || 0);
@@ -360,8 +395,8 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     }
   }
   let clickTimer = null;
-  stage.addEventListener('click', () => {
-    if (clickTimer) return;
+  stage.addEventListener('click', ev => {
+    if (ev.target.closest('.st-vp-bar') || clickTimer) return;
     clickTimer = setTimeout(() => {
       clickTimer = null;
       if (videoPlayer !== p) return;
@@ -371,7 +406,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   });
   stage.addEventListener('dblclick', ev => {
     if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
-    if (videoPlayer !== p || !video.src) return;
+    if (ev.target.closest('.st-vp-bar') || videoPlayer !== p || !video.src) return;
     const rect = stage.getBoundingClientRect();
     seekBy((ev.clientX - rect.left) > rect.width / 2 ? 10 : -10);
   });
@@ -407,8 +442,22 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   });
   full.addEventListener('click', ev => {
     ev.stopPropagation();
-    if (wrap.requestFullscreen) wrap.requestFullscreen().catch(() => {});
-    else if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+      syncFullscreen();
+      return;
+    }
+    if (stage.requestFullscreen) {
+      stage.requestFullscreen().catch(() => {
+        if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+      });
+    } else if (stage.webkitRequestFullscreen) {
+      stage.webkitRequestFullscreen();
+    } else if (video.webkitEnterFullscreen) {
+      video.webkitEnterFullscreen();
+    }
   });
   if (small) {
     hint.textContent = modeLabel + ' · 正在加载视频…';
