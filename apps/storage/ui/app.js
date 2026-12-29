@@ -221,10 +221,9 @@ function stopMedia() {
     videoPlayer = null;
   }
   const body = byId('previewBody');
-  const media = body.querySelector('video, audio');
-  if (media) {
+  body.querySelectorAll('video, audio').forEach(media => {
     try { media.pause(); media.removeAttribute('src'); media.load(); } catch (_) {}
-  }
+  });
   if (previewBlobUrl) {
     URL.revokeObjectURL(previewBlobUrl);
     previewBlobUrl = '';
@@ -267,6 +266,7 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     '<div class="st-vp">' +
     '<div class="st-vp-stage">' +
     '<video class="st-player" preload="auto" playsinline></video>' +
+    '<video class="st-player" preload="auto" playsinline></video>' +
     '</div>' +
     '<div class="st-vp-bar">' +
     '<button type="button" class="st-vp-mute" title="静音">🔊</button>' +
@@ -276,24 +276,27 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     '</div></div>';
   const wrap = body.querySelector('.st-vp');
   const stage = body.querySelector('.st-vp-stage');
-  const video = body.querySelector('video');
+  const slots = Array.from(stage.querySelectorAll('video'));
   const seek = body.querySelector('.st-vp-seek');
   const timeEl = body.querySelector('.st-vp-time');
   const mute = body.querySelector('.st-vp-mute');
   const full = body.querySelector('.st-vp-full');
-  const p = { token, video, seek, timeEl, total, offset: 0, segmentDuration: 0,
+  const p = { token, slots, active: 0, seek, timeEl, total, offset: 0, segmentDuration: 0,
               seeking: false, wasPlaying: false, small, blobUrl: '',
-              controller: null, busy: false, src, key, rel, streamingFull: false };
+              controller: null, busy: false, src, key, rel, streamingFull: false,
+              pending: null, onResize: null, onFullscreen: null };
   videoPlayer = p;
+  const curVideo = () => p.slots[p.active];
 
   const bar = body.querySelector('.st-vp-bar');
   function fitStage() {
     if (videoPlayer !== p) return;
+    const v = curVideo();
     const availW = Math.max(160, wrap.clientWidth || (window.innerWidth - 32));
     const barH = (bar.offsetHeight || 36) + 8;
     const availH = Math.max(120, (wrap.clientHeight || (window.innerHeight - 240)) - barH);
-    const ratio = (video.videoWidth > 0 && video.videoHeight > 0)
-      ? (video.videoWidth / video.videoHeight) : 16 / 9;
+    const ratio = (v.videoWidth > 0 && v.videoHeight > 0)
+      ? (v.videoWidth / v.videoHeight) : 16 / 9;
     let w = availW, h = w / ratio;
     if (h > availH) { h = availH; w = h * ratio; }
     stage.style.width = Math.round(w) + 'px';
@@ -315,27 +318,65 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
 
   function updateProgress() {
     if (videoPlayer !== p || p.seeking) return;
-    const cur = p.offset + (video.currentTime || 0);
+    const v = curVideo();
+    const cur = p.offset + (v.currentTime || 0);
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(cur / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(cur) + ' / ' + fmtDuration(p.total);
   }
   function safePlay(autoplay) {
     if (!autoplay || videoPlayer !== p) return;
-    const promise = video.play();
+    const v = curVideo();
+    const promise = v.play();
     if (!promise || !promise.catch) return;
     promise.catch(() => {
       if (videoPlayer !== p) return;
-      video.muted = true;
+      v.muted = true;
       mute.textContent = '🔇';
-      video.play().catch(() => {});
+      v.play().catch(() => {});
     });
   }
+  // 双缓冲切换：新源在隐藏 video 中加载，首帧就绪后才替换显示，加载期间保留上一帧不黑屏
   function applySource(url, offset, autoplay, streamingFull) {
     if (videoPlayer !== p) return;
-    p.offset = offset;
-    p.streamingFull = Boolean(streamingFull);
-    video.src = url;
-    safePlay(autoplay);
+    const nextIdx = 1 - p.active;
+    const next = p.slots[nextIdx];
+    const cur = p.slots[p.active];
+    const pending = { url, offset, autoplay, streamingFull: Boolean(streamingFull), nextIdx };
+    p.pending = pending;
+    p.seeking = true;
+    next.muted = cur.muted;
+    next.pause();
+    next.removeAttribute('src');
+    const finish = ok => {
+      next.removeEventListener('loadeddata', onReady);
+      next.removeEventListener('error', onError);
+      if (videoPlayer !== p || p.pending !== pending) return;
+      p.pending = null;
+      p.seeking = false;
+      if (!ok) {
+        hint.textContent = '视频加载失败，请点击「切换 / 重试」';
+        return;
+      }
+      p.offset = offset;
+      p.streamingFull = pending.streamingFull;
+      p.active = nextIdx;
+      p.segmentDuration = (next.duration && isFinite(next.duration)) ? next.duration : 0;
+      cur.pause();
+      cur.classList.remove('is-active');
+      next.classList.add('is-active');
+      fitStage();
+      updateProgress();
+      if (streamingFull) hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
+        '；关闭弹窗将立即停止播放。';
+      else hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
+        '；加载完成自动续播，关闭弹窗将立即停止播放。';
+      if (autoplay) safePlay(true);
+    };
+    const onReady = () => finish(true);
+    const onError = () => finish(false);
+    next.addEventListener('loadeddata', onReady, { once: true });
+    next.addEventListener('error', onError, { once: true });
+    next.src = url;
   }
   function applyBlob(blob, offset, autoplay) {
     if (videoPlayer !== p) return;
@@ -352,32 +393,27 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   // 起播先取 10 秒 faststart 头段（绕开 moov 在尾部的文件起播慢），随后自动接 20~180 秒长段流式续播
   function loadSegment(target, autoplay, duration) {
     if (videoPlayer !== p) return;
-    p.seeking = false;
     seek.value = p.total > 0 ? String(Math.max(0, Math.min(1000, Math.round(target / p.total * 1000)))) : '0';
     timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
     hint.textContent = modeLabel + ' · 正在定位到 ' + fmtDuration(target) + '…';
     applySource(segmentUrl(target, duration), target, autoplay, false);
   }
-  video.addEventListener('timeupdate', updateProgress);
-  video.addEventListener('loadedmetadata', () => {
-    if (video.duration && isFinite(video.duration)) p.segmentDuration = video.duration;
-    fitStage();
-    updateProgress();
-    if (!p.streamingFull) hint.textContent = modeLabel + ' · ' + (reason || '内置播放器，进度条可直接拖动') +
-      '；关闭弹窗将立即停止播放。';
-  });
-  video.addEventListener('ended', () => {
-    if (videoPlayer !== p || small || p.total <= 0) return;
-    const cur = p.offset + (video.currentTime || 0);
-    if (cur < p.total - 2) loadSegment(cur, true);
+  slots.forEach(slot => {
+    slot.addEventListener('timeupdate', () => { if (slot === curVideo()) updateProgress(); });
+    slot.addEventListener('ended', () => {
+      if (slot !== curVideo() || videoPlayer !== p || small || p.total <= 0) return;
+      const cur = p.offset + (slot.currentTime || 0);
+      if (cur < p.total - 2) loadSegment(cur, true);
+    });
   });
   function seekBy(delta) {
-    const cur = p.offset + (video.currentTime || 0);
+    const v = curVideo();
+    const cur = p.offset + (v.currentTime || 0);
     const target = Math.max(0, Math.min(p.total > 0 ? p.total : cur + delta, cur + delta));
-    const autoplay = !video.paused;
-    if (small && video.src) {
+    const autoplay = !v.paused;
+    if (small && v.src) {
       p.seeking = false;
-      video.currentTime = target;
+      v.currentTime = target;
       safePlay(autoplay);
       updateProgress();
     } else {
@@ -390,19 +426,21 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     clickTimer = setTimeout(() => {
       clickTimer = null;
       if (videoPlayer !== p) return;
-      if (!video.src) { loadSegment(0, true); return; }
-      if (video.paused) safePlay(true); else video.pause();
+      const v = curVideo();
+      if (!v.src) { loadSegment(0, true); return; }
+      if (v.paused) safePlay(true); else v.pause();
     }, 220);
   });
   stage.addEventListener('dblclick', ev => {
     if (clickTimer) { clearTimeout(clickTimer); clickTimer = null; }
-    if (ev.target.closest('.st-vp-bar') || videoPlayer !== p || !video.src) return;
+    if (ev.target.closest('.st-vp-bar') || videoPlayer !== p || !curVideo().src) return;
     const rect = stage.getBoundingClientRect();
     seekBy((ev.clientX - rect.left) > rect.width / 2 ? 10 : -10);
   });
   seek.addEventListener('input', () => {
     if (videoPlayer !== p || p.total <= 0) return;
-    if (!p.seeking) { p.wasPlaying = !video.paused; p.seeking = true; video.pause(); }
+    const v = curVideo();
+    if (!p.seeking) { p.wasPlaying = !v.paused; p.seeking = true; v.pause(); }
     const target = Number(seek.value) / 1000 * p.total;
     timeEl.textContent = fmtDuration(target) + ' / ' + fmtDuration(p.total);
   });
@@ -410,9 +448,10 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     if (videoPlayer !== p || p.total <= 0) return;
     const target = Number(seek.value) / 1000 * p.total;
     const autoplay = p.wasPlaying;
-    if (small && video.src) {
+    const v = curVideo();
+    if (small && v.src) {
       p.seeking = false;
-      video.currentTime = target;
+      v.currentTime = target;
       safePlay(autoplay);
       updateProgress();
     } else {
@@ -421,8 +460,9 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
   });
   mute.addEventListener('click', ev => {
     ev.stopPropagation();
-    video.muted = !video.muted;
-    mute.textContent = video.muted ? '🔇' : '🔊';
+    const next = !curVideo().muted;
+    slots.forEach(s => { s.muted = next; });
+    mute.textContent = next ? '🔇' : '🔊';
   });
   full.addEventListener('click', ev => {
     ev.stopPropagation();
@@ -435,12 +475,13 @@ function playVideoSource(src, sizeBytes, modeLabel, reason, token, opts) {
     }
     if (wrap.requestFullscreen) {
       wrap.requestFullscreen().catch(() => {
-        if (video.webkitEnterFullscreen) video.webkitEnterFullscreen();
+        const v = curVideo();
+        if (v.webkitEnterFullscreen) v.webkitEnterFullscreen();
       });
     } else if (wrap.webkitRequestFullscreen) {
       wrap.webkitRequestFullscreen();
-    } else if (video.webkitEnterFullscreen) {
-      video.webkitEnterFullscreen();
+    } else if (curVideo().webkitEnterFullscreen) {
+      curVideo().webkitEnterFullscreen();
     }
   });
   if (small) {
@@ -478,7 +519,8 @@ function pollPreview(plan, rel, sizeBytes, token) {
     } else if (res.action === 'proxy') {
       if (videoPlayer && res.duration) {
         videoPlayer.total = Number(res.duration);
-        videoPlayer.timeEl.textContent = fmtDuration(videoPlayer.offset + (videoPlayer.video.currentTime || 0)) +
+        videoPlayer.timeEl.textContent = fmtDuration(videoPlayer.offset +
+          (videoPlayer.slots[videoPlayer.active].currentTime || 0)) +
           ' / ' + fmtDuration(videoPlayer.total);
       }
       byId('previewHint').textContent = 'NAS 代理已就绪 · 点「切换 / 重试」可切换为低码率代理，当前继续播放原片。';

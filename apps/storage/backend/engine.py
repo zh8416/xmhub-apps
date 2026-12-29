@@ -19,13 +19,14 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.4.2'
+VERSION = '0.4.3'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
 PROXY_DIR = STATE / 'proxy'
 SEGMENT_DIR = STATE / 'segments'
 SEGMENT_MAX_FILES = 40
+SEGMENT_MAX_BYTES = 1536 * 1024 * 1024
 SEGMENT_SECONDS = 60
 DUP_DB = Path('/nas/sys/dupcheck/dupcache.db')
 FINDEX_DIR = Path('/nas/sys/findex')
@@ -1162,8 +1163,19 @@ def proxy_path(key: str) -> Path:
 def _trim_segment_cache():
     try:
         files = sorted(SEGMENT_DIR.glob('*.mp4'), key=lambda p: p.stat().st_mtime)
-        for path in files[:max(0, len(files) - SEGMENT_MAX_FILES)]:
-            path.unlink(missing_ok=True)
+        entries = [(p, p.stat().st_size) for p in files]
+        excess = len(entries) - SEGMENT_MAX_FILES
+        total = sum(size for _, size in entries)
+        for path, size in entries:
+            if excess > 0:
+                path.unlink(missing_ok=True)
+                excess -= 1
+                total -= size
+            elif total > SEGMENT_MAX_BYTES:
+                path.unlink(missing_ok=True)
+                total -= size
+            else:
+                break
     except OSError:
         pass
 

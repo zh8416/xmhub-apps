@@ -1,4 +1,4 @@
-# 事件通知中心验收报告
+# 事件通知中心(测试)验收报告
 
 > 用途：按 `zhao0349/xiaomi-nas-plugin-hub` 的 `docs/VALIDATION.md` 验收口径，记录本插件适配上游 Hub 契约的实机验收结果与截图证据。
 
@@ -12,8 +12,10 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.2.5` / `plugin-events-v0.2.5` |
-| 安装包 | `events-0.2.5.mihub`（202,042 bytes），SHA-256 `dd3b0ed558bdfbb87080f0fe24a60c18ac66fc6f8cc726e625e695f295c87c25` |
+| 当前版本 / Release | `0.2.6` / `plugin-events-v0.2.6` |
+| 安装包 | `events-0.2.6.mihub`（202,195 bytes）；包体 `package.zip` SHA-256 `f0751914a972ebd7cfd94a08c402fb682ad8e973999f65368559e0703e655cb1`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+
+> 0.2.6 仅将插件显示名称改为「事件通知中心(测试)」，便于暂缓调试期间在扩展市场与桌面入口区分；功能与 0.2.5 一致。
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59106`、`port=19895`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
@@ -44,7 +46,7 @@
 
 1. 安装 Hub `v1.3.4` 及以上（实机验证版本 `1.6.1`），开启并批准开发者模式
 2. 在「自定义源」填入上述 catalog 地址，核对 ECDSA P-256 公钥指纹后信任并添加
-3. 在扩展市场安装「事件通知中心」，按需在「规则与静默」收敛固件噪音，在「通知渠道」配置 PushPlus 或 Webhook 并测试发送
+3. 在扩展市场安装「事件通知中心(测试)」，按需在「规则与静默」收敛固件噪音，在「通知渠道」配置 PushPlus 或 Webhook 并测试发送
 
 ## 实机验收记录
 
@@ -90,6 +92,6 @@
 ## 交付声明（依据上游 `docs/VALIDATION.md`）
 
 1. **当前交付级别**：日志聚合与中文归纳 `实机验收通过`；PushPlus / Webhook 外部送达 `发行产物闭环`
-2. **用户操作入口、路径与最终可观察结果**：扩展市场安装「事件通知中心」→ 概览 / 事件 / 任务 / 规则与静默 / 通知渠道页签 → 中文分类筛选告警、点击条目查看脱敏后的原始日志，配置渠道后点「测试发送」触发 PushPlus 或 Webhook 请求
+2. **用户操作入口、路径与最终可观察结果**：扩展市场安装「事件通知中心(测试)」→ 概览 / 事件 / 任务 / 规则与静默 / 通知渠道页签 → 中文分类筛选告警、点击条目查看脱敏后的原始日志，配置渠道后点「测试发送」触发 PushPlus 或 Webhook 请求
 3. **Mock、跳过与绕过范围**：无 Mock；离线单测仅覆盖日志分类、去重与渠道配置迁移，不能替代真实外部推送；PushPlus 真实账号与 Webhook 第三方平台尚未执行
 4. **运行前置依赖与未闭环项**：需机主开启开发者模式并信任自定义源；真实 PushPlus Token 与 Webhook 目标服务由机主自备，外部推送到达与手机端接收待验
