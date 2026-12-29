@@ -28,9 +28,9 @@
     .ub-tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface-recessed);color:var(--text-secondary);border:0.5px solid var(--border-hairline);white-space:nowrap}
     .ub-path{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--surface-recessed);border-radius:8px;padding:3px 8px;font-size:12px;color:var(--text-primary)}
     .ub-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
-    .ub-progress{height:6px;border-radius:999px;background:var(--surface-recessed);overflow:hidden;margin-top:10px}
-    .ub-progress>div{height:100%;width:30%;background:var(--accent-primary);border-radius:999px;animation:ub-slide 1.4s ease-in-out infinite}
-    @keyframes ub-slide{0%{width:8%;margin-left:0}50%{width:38%;margin-left:26%}100%{width:8%;margin-left:92%}}
+    .ub-progress{height:8px;border-radius:999px;background:var(--surface-recessed);overflow:hidden;margin-top:10px}
+    .ub-progress>div{height:100%;width:0;background:var(--accent-primary);border-radius:999px;transition:width .4s ease}
+    .ub-readonly-input{background:var(--surface-recessed);cursor:default}
     .ub-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
     .ub-field{display:flex;flex-direction:column;gap:5px;min-width:0}
     .ub-field label{font-size:12px;color:var(--text-secondary)}
@@ -101,10 +101,11 @@
               <div id="ovTasks" class="hg-plugin-info-list"></div>
             </section>
             <div id="runtimeCard" class="ub-card" hidden>
-              <div class="ub-card-head"><span id="runtimeLabel" class="ub-card-title">正在执行备份…</span></div>
-              <div class="ub-progress"><div></div></div>
+              <div class="ub-card-head"><span id="runtimeLabel" class="ub-card-title">正在执行备份…</span><span class="ub-spacer"></span><span id="runtimePct" class="ub-card-title">0%</span></div>
+              <div class="ub-progress"><div id="runtimeBar"></div></div>
+              <div id="runtimeDetail" class="hg-field-hint" style="margin-top:8px">正在统计源文件…</div>
             </div>
-            <footer class="hg-plugin-kicker">插件版本 1.0.1 · USB备份</footer>
+            <footer class="hg-plugin-kicker">插件版本 1.0.2 · USB备份</footer>
           </section>
 
           <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -148,7 +149,7 @@
           <div class="hg-modal-header">
             <div class="hg-modal-header-copy">
               <h2 id="taskModalTitle" class="hg-modal-title">新建备份任务</h2>
-              <p class="hg-modal-subtitle">路径前缀 USB: 表示 USB 盘，留空前缀表示机主数据目录</p>
+              <p class="hg-modal-subtitle">先选备份方向，源目录与目标目录会自动对应各自一侧，逐层点击选择</p>
             </div>
             <button class="hg-modal-close-btn" type="button" data-modal-close="taskModal" aria-label="关闭">×</button>
           </div>
@@ -159,10 +160,10 @@
                 <select id="fDirection" class="hg-input"><option value="import">USB → NAS（导入）</option><option value="export">NAS → USB（导出）</option></select></div>
               <div class="ub-field"><label for="fMode">备份模式</label>
                 <select id="fMode" class="hg-input"><option value="versioned">多版本（时间戳 + 轮换）</option><option value="incremental">增量同步</option><option value="mirror">镜像同步</option></select></div>
-              <div class="ub-field ub-field-full"><label for="fSource">源目录</label>
-                <div style="display:flex;gap:6px"><input id="fSource" class="hg-input" placeholder="USB:DCIM 或 照片/" /><button id="btnBrowseSource" class="hg-btn hg-btn-glass hg-btn-sm" type="button">浏览</button></div></div>
-              <div class="ub-field ub-field-full"><label for="fTarget">目标目录</label>
-                <div style="display:flex;gap:6px"><input id="fTarget" class="hg-input" placeholder="备份/照片/ 或 USB:备份/" /><button id="btnBrowseTarget" class="hg-btn hg-btn-glass hg-btn-sm" type="button">浏览</button></div></div>
+              <div class="ub-field ub-field-full"><label id="lblSource" for="fSource">源目录（USB 设备）</label>
+                <div style="display:flex;gap:6px"><input id="fSource" class="hg-input ub-readonly-input" readonly placeholder="点击「浏览」逐层选择 USB 目录" /><button id="btnBrowseSource" class="hg-btn hg-btn-glass hg-btn-sm" type="button">浏览</button></div></div>
+              <div class="ub-field ub-field-full"><label id="lblTarget" for="fTarget">目标目录（机主数据目录）</label>
+                <div style="display:flex;gap:6px"><input id="fTarget" class="hg-input ub-readonly-input" readonly placeholder="点击「浏览」逐层选择 NAS 目录" /><button id="btnBrowseTarget" class="hg-btn hg-btn-glass hg-btn-sm" type="button">浏览</button></div></div>
               <div class="ub-field"><label for="fTrigger">触发方式</label>
                 <select id="fTrigger" class="hg-input"><option value="manual">仅手动执行</option><option value="on_insert">插入 USB 即执行</option><option value="scheduled">定时执行</option></select></div>
               <div class="ub-field"><label for="fUsbLabel">限定 USB 卷标（可选）</label><input id="fUsbLabel" class="hg-input" maxlength="64" placeholder="留空表示任意 USB 盘" /></div>
@@ -201,12 +202,12 @@
           <div class="hg-modal-header">
             <div class="hg-modal-header-copy">
               <h2 id="dirTitle" class="hg-modal-title">选择目录</h2>
-              <p class="hg-modal-subtitle">逐层点击进入，可选中当前层作为路径</p>
+              <p id="dirSubtitle" class="hg-modal-subtitle">逐层点击进入，可选中当前层作为路径</p>
             </div>
             <button class="hg-modal-close-btn" type="button" data-modal-close="dirModal" aria-label="关闭">×</button>
           </div>
           <div class="hg-modal-body">
-            <div class="hg-wb-toolbar" style="margin-bottom:10px">
+            <div id="dirRootTabs" class="hg-wb-toolbar" style="margin-bottom:10px" hidden>
               <div class="hg-segmented hg-segmented-group" role="tablist">
                 <button type="button" class="hg-segmented-btn is-active" id="btnRootNas" data-root="nas">NAS 数据目录</button>
                 <button type="button" class="hg-segmented-btn" id="btnRootUsb" data-root="usb">USB 设备</button>
@@ -243,6 +244,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=1.0.1" defer></script>
+  <script src="app.js?v=1.0.2" defer></script>
 </body>
 </html>

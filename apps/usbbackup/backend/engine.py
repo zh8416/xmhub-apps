@@ -12,13 +12,14 @@ import datetime
 import json
 import os
 import re
+import select
 import shutil
 import subprocess
 import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.1'
+VERSION = '1.0.2'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -27,6 +28,9 @@ RUNTIME_FILE = STATE / 'runtime.json'
 USER_RE = re.compile(r'^u\d+$')
 USB_LABEL_RE = re.compile(r'^[A-Za-z0-9_\-\u4e00-\u9fff .]{1,64}$')
 VERSION_DIR_RE = re.compile(r'^(.+)-(\d{17})\.usbbackup$')
+PROGRESS_LINE_RE = re.compile(
+    r'^\s*([\d,]+)\s+(\d+)%\s+([\d.]+[KMGTP]?i?B/s)\s+(\d+:\d+:\d+)\s+\(xfr#(\d+)'
+)
 
 MODES = ('versioned', 'mirror', 'incremental')
 DIRECTIONS = ('import', 'export')
@@ -95,6 +99,67 @@ def run(cmd, timeout=1800):
         return proc.returncode, proc.stdout or ''
     except (OSError, subprocess.SubprocessError) as exc:
         return 127, str(exc)
+
+
+def run_stream(cmd, timeout=7200, on_line=None):
+    """流式读取 rsync 输出，按 \\r / \\n 切分并回调实时进度行。"""
+    try:
+        proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                                bufsize=0)
+    except OSError as exc:
+        return 127, str(exc)
+    fd = proc.stdout.fileno()
+    chunks, buf = [], ''
+    started, last_emit = time.time(), 0.0
+    try:
+        while True:
+            ready, _, _ = select.select([fd], [], [], 0.5)
+            if ready:
+                try:
+                    piece = os.read(fd, 65536)
+                except OSError:
+                    piece = b''
+                if not piece:
+                    break
+                buf += piece.decode('utf-8', 'replace')
+                while True:
+                    positions = [p for p in (buf.find('\r'), buf.find('\n')) if p >= 0]
+                    if not positions:
+                        break
+                    idx = min(positions)
+                    line, buf = buf[:idx], buf[idx + 1:]
+                    chunks.append(line)
+                    if on_line:
+                        on_line(line)
+                now = time.time()
+                if on_line and now - last_emit >= 0.5:
+                    on_line('')
+                    last_emit = now
+            else:
+                if proc.poll() is not None:
+                    try:
+                        rest = proc.stdout.read()
+                        if rest:
+                            chunks.append(rest.decode('utf-8', 'replace'))
+                    except OSError:
+                        pass
+                    break
+                if time.time() - started > timeout:
+                    proc.kill()
+                    chunks.append('执行超时')
+                    break
+        try:
+            proc.wait(timeout=30)
+        except subprocess.TimeoutExpired:
+            proc.kill()
+        if buf:
+            chunks.append(buf)
+        return proc.returncode, '\n'.join(chunks)
+    finally:
+        try:
+            proc.stdout.close()
+        except OSError:
+            pass
 
 
 def _fmt_size(num) -> str:
@@ -239,10 +304,32 @@ def browse_dir(owner: str, ref: str = '', mountpoint: str = '') -> dict:
     return {'ok': True, 'ref': show, 'path': show, 'entries': entries, 'error': ''}
 
 
+def _infer_direction(source: str, target: str) -> str:
+    """根据源/目标的 USB: 前缀推断唯一合法的备份方向。"""
+    src_usb = str(source or '').upper().startswith('USB:')
+    dst_usb = str(target or '').upper().startswith('USB:')
+    if src_usb and not dst_usb:
+        return 'import'
+    if dst_usb and not src_usb:
+        return 'export'
+    return ''
+
+
 def load_tasks() -> list:
     with _lock:
         data = _read_json(TASKS_FILE, [])
-        return data if isinstance(data, list) else []
+        tasks = data if isinstance(data, list) else []
+    changed = False
+    for task in tasks:
+        if not isinstance(task, dict):
+            continue
+        expected = _infer_direction(task.get('source'), task.get('target'))
+        if expected and task.get('direction') != expected:
+            task['direction'] = expected
+            changed = True
+    if changed:
+        save_tasks(tasks)
+    return tasks
 
 
 def save_tasks(tasks: list) -> list:
@@ -302,6 +389,12 @@ def normalize_task(data: dict, old: dict = None) -> dict:
         raise ValueError('冲突策略无效')
     if not task['source'] or not task['target']:
         raise ValueError('请填写源目录和目标目录')
+    expected = _infer_direction(task['source'], task['target'])
+    if not expected:
+        raise ValueError('源目录与目标目录必须一端在 USB 设备、另一端在 NAS 数据目录，且不可同侧')
+    if task['direction'] != expected:
+        name = 'USB → NAS（导入）' if expected == 'import' else 'NAS → USB（导出）'
+        raise ValueError('备份方向与所选目录不一致，当前目录对应「' + name + '」，请重新确认方向')
     if task['usbLabel'] and not USB_LABEL_RE.fullmatch(task['usbLabel']):
         raise ValueError('USB 卷标包含非法字符')
     if task['deleteSource'] and (task['direction'] != 'import' or task['mode'] == 'versioned'):
@@ -378,7 +471,7 @@ def _ext_list(text: str) -> list:
 
 def _rsync_cmd(src: Path, dst: Path, task: dict, stamp: str) -> list:
     filters = task['filters']
-    cmd = ['rsync', '-a', '--no-inc-recursive', '--stats', '--human-readable']
+    cmd = ['rsync', '-a', '--no-inc-recursive', '--stats', '--info=progress2']
     if not filters.get('includeHidden'):
         cmd.append('--exclude=.*')
     inc = _ext_list(filters.get('includeExts'))
@@ -403,6 +496,21 @@ def _rsync_cmd(src: Path, dst: Path, task: dict, stamp: str) -> list:
     return cmd + [str(src) + '/', str(dst) + '/']
 
 
+def _parse_num_bytes(text: str) -> int:
+    """解析 '20,971,520 bytes' 或 '14.00G bytes' 等 rsync 字节表达。"""
+    m = re.search(r'([\d,]+(?:\.\d+)?)\s*([KMGTP]?i?)?B?\b', str(text or ''), re.IGNORECASE)
+    if not m:
+        return 0
+    try:
+        val = float(m.group(1).replace(',', ''))
+    except ValueError:
+        return 0
+    unit = (m.group(2) or '').upper().rstrip('I')
+    mult = {'': 1, 'K': 1024, 'M': 1024 ** 2, 'G': 1024 ** 3,
+            'T': 1024 ** 4, 'P': 1024 ** 5}.get(unit, 1)
+    return int(val * mult)
+
+
 def _parse_stats(text: str) -> dict:
     stats = {'files': 0, 'bytes': 0}
     for line in text.splitlines():
@@ -413,13 +521,43 @@ def _parse_stats(text: str) -> dict:
             except ValueError:
                 pass
         elif line.startswith('Total transferred file size:'):
-            m = re.search(r'([\d,]+)\s+bytes', line)
-            if m:
-                try:
-                    stats['bytes'] = int(m.group(1).replace(',', ''))
-                except ValueError:
-                    pass
+            stats['bytes'] = _parse_num_bytes(line.split(':', 1)[1])
     return stats
+
+
+def _scan_source(src: Path, filters: dict) -> tuple:
+    """按与 rsync 相同的过滤规则预扫描源目录，得到待传输文件数与总字节数。"""
+    inc = _ext_list(filters.get('includeExts'))
+    exc = _ext_list(filters.get('excludeExts'))
+    hidden = bool(filters.get('includeHidden'))
+    min_size = int(filters.get('minSizeMB') or 0) * 1024 * 1024
+    max_size = int(filters.get('maxSizeMB') or 0) * 1024 * 1024
+    count, total = 0, 0
+    try:
+        for root, dirs, files in os.walk(src):
+            if not hidden:
+                dirs[:] = [d for d in dirs if not d.startswith('.')]
+            for name in files:
+                if not hidden and name.startswith('.'):
+                    continue
+                ext = name.rsplit('.', 1)[-1].lower() if '.' in name else ''
+                if inc and ext not in inc:
+                    continue
+                if exc and ext in exc:
+                    continue
+                try:
+                    size = (Path(root) / name).stat().st_size
+                except OSError:
+                    continue
+                if min_size and size < min_size:
+                    continue
+                if max_size and size > max_size:
+                    continue
+                count += 1
+                total += size
+    except OSError:
+        pass
+    return count, total
 
 
 def _prune_versions(base: Path, slug: str, keep: int, smart: bool) -> list:
@@ -498,20 +636,28 @@ def execute_task(owner: str, task: dict) -> dict:
                   'startedAt': int(started), 'at': _fmt_time(started),
                   'files': 0, 'bytes': 0, 'bytesText': '0 B', 'duration': 0,
                   'removedVersions': [], 'deletedSource': 0, 'error': ''}
+        progress = {'percent': 0, 'doneFiles': 0, 'totalFiles': 0,
+                    'doneBytes': 0, 'totalBytes': 0, 'speed': '', 'eta': ''}
         _runtime = {'running': True, 'taskId': task['id'], 'name': task['name'],
-                    'startedAt': int(started), 'stage': '校验路径'}
+                    'startedAt': int(started), 'stage': '校验路径', 'progress': progress}
         _save_runtime()
         try:
             src, src_ref = resolve_ref(owner, task['source'], task['usbLabel'])
             dst, dst_ref = resolve_ref(owner, task['target'], task['usbLabel'])
-            if not (src_ref.upper().startswith('USB:') or dst_ref.upper().startswith('USB:')):
-                raise ValueError('源目录与目标目录至少有一端需要位于 USB 设备')
+            expected = _infer_direction(task['source'], task['target'])
+            if expected != task['direction']:
+                raise ValueError('备份方向与所选目录不一致，请重新确认任务')
             if not src.is_dir():
                 raise ValueError('源目录不存在：' + src_ref)
             if task['usbLabel']:
                 mounts = usb_mounts()
                 if not any(m['label'] == task['usbLabel'] for m in mounts):
                     raise ValueError('未找到卷标为「%s」的 USB 设备' % task['usbLabel'])
+            _runtime['stage'] = '统计源文件'
+            total_files, total_bytes = _scan_source(src, task['filters'])
+            result['totalFiles'] = total_files
+            result['totalBytes'] = total_bytes
+            progress.update(totalFiles=total_files, totalBytes=total_bytes)
             if task['mode'] == 'versioned':
                 dst.mkdir(parents=True, exist_ok=True)
                 now = datetime.datetime.now()
@@ -525,11 +671,28 @@ def execute_task(owner: str, task: dict) -> dict:
             cmd = _rsync_cmd(src, target_dir, task, stamp)
             _runtime['stage'] = '正在复制'
             _save_runtime()
-            rc, out = run(cmd, timeout=7200)
+
+            def _on_line(line):
+                if not line:
+                    _save_runtime()
+                    return
+                m = PROGRESS_LINE_RE.match(line)
+                if not m:
+                    return
+                progress['doneBytes'] = _parse_num_bytes(m.group(1))
+                progress['percent'] = int(m.group(2))
+                progress['speed'] = m.group(3)
+                progress['eta'] = m.group(4)
+                progress['doneFiles'] = int(m.group(5))
+                _runtime['progress'] = dict(progress)
+                _save_runtime()
+
+            rc, out = run_stream(cmd, timeout=7200, on_line=_on_line)
             stats = _parse_stats(out)
             result['files'] = stats['files']
             result['bytes'] = stats['bytes']
             result['bytesText'] = _fmt_size(stats['bytes'])
+            progress.update(doneFiles=stats['files'], doneBytes=stats['bytes'], percent=100)
             if rc != 0:
                 raise ValueError('rsync 退出码 %d：%s' % (rc, out.strip().splitlines()[-1] if out.strip() else ''))
             if task['mode'] == 'versioned':
@@ -561,7 +724,8 @@ def execute_task(owner: str, task: dict) -> dict:
                     save_tasks(tasks)
                     break
             audit(owner, {'kind': 'task_run', **result})
-            _runtime = {'running': False, 'taskId': '', 'name': '', 'startedAt': 0, 'stage': ''}
+            _runtime = {'running': False, 'taskId': '', 'name': '', 'startedAt': 0,
+                        'stage': '', 'progress': {}}
             _save_runtime()
         return result
 

@@ -185,6 +185,15 @@ function renderUsb() {
       esc(m.mountpoint) + '">安全弹出</button></div></div>';
   }).join('');
 }
+function fmtSize(num) {
+  let val = Number(num || 0);
+  if (!isFinite(val) || val < 0) return '0 B';
+  for (const unit of ['B', 'KB', 'MB', 'GB', 'TB']) {
+    if (val < 1024 || unit === 'TB') return (val < 10 ? val.toFixed(1) : Math.round(val)) + ' ' + unit;
+    val /= 1024;
+  }
+  return '0 B';
+}
 function renderOverview() {
   const s = statusData && statusData.summary || {};
   const tasks = (statusData && statusData.tasks) || [];
@@ -199,9 +208,21 @@ function renderOverview() {
   const rt = statusData && statusData.runtime;
   const card = byId('runtimeCard');
   if (rt && rt.running) {
+    const p = rt.progress || {};
+    const total = Number(p.totalBytes || 0);
+    const done = Number(p.doneBytes || 0);
+    const pct = total > 0 ? Math.min(100, Math.round(done / total * 100)) : Math.min(100, Number(p.percent || 0));
     card.hidden = false;
     byId('runtimeLabel').textContent = '正在执行：' + (rt.name || rt.taskId) + '（' + (rt.stage || '处理中') + '）';
-    byId('stripState').textContent = '状态：执行中';
+    byId('runtimePct').textContent = pct + '%';
+    byId('runtimeBar').style.width = pct + '%';
+    const parts = [];
+    if (p.totalFiles) parts.push('已传输文件 ' + (p.doneFiles || 0) + ' / ' + p.totalFiles);
+    if (total) parts.push('已传输大小 ' + fmtSize(done) + ' / ' + fmtSize(total));
+    if (p.speed) parts.push('速度 ' + p.speed);
+    if (p.eta) parts.push('预计 ' + p.eta);
+    byId('runtimeDetail').textContent = parts.join(' · ') || '正在统计源文件…';
+    byId('stripState').textContent = '状态：执行中 ' + pct + '%';
   } else {
     card.hidden = true;
     byId('stripState').textContent = '状态：空闲';
@@ -302,7 +323,7 @@ async function refreshAll(silent) {
     renderOverview();
     renderTasks();
     if ((statusData.runtime || {}).running) {
-      if (!pollTimer) pollTimer = timer(() => { pollTimer = null; refreshAll(true); }, 3000);
+      if (!pollTimer) pollTimer = timer(() => { pollTimer = null; refreshAll(true); }, 1500);
     } else if (pollTimer) {
       clearTimer(pollTimer); pollTimer = null;
     }
@@ -322,12 +343,31 @@ function syncFormState() {
   const allowDelete = dir === 'import' && mode !== 'versioned';
   del.disabled = !allowDelete;
   if (!allowDelete) del.checked = false;
+  const isImport = dir === 'import';
+  byId('lblSource').textContent = isImport ? '源目录（USB 设备）' : '源目录（机主数据目录）';
+  byId('lblTarget').textContent = isImport ? '目标目录（机主数据目录）' : '目标目录（USB 设备）';
+  byId('fSource').placeholder = isImport ? '点击「浏览」逐层选择 USB 目录' : '点击「浏览」逐层选择 NAS 目录';
+  byId('fTarget').placeholder = isImport ? '点击「浏览」逐层选择 NAS 目录' : '点击「浏览」逐层选择 USB 目录';
+  const srcUsb = byId('fSource').value.toUpperCase().startsWith('USB:');
+  const dstUsb = byId('fTarget').value.toUpperCase().startsWith('USB:');
+  if (isImport && !(srcUsb && !dstUsb)) { byId('fSource').value = 'USB:'; byId('fTarget').value = ''; }
+  if (!isImport && !(!srcUsb && dstUsb)) { byId('fSource').value = ''; byId('fTarget').value = 'USB:'; }
 }
 function openTaskModal(task) {
   editingId = task ? task.id : '';
   byId('taskModalTitle').textContent = task ? '编辑备份任务' : '新建备份任务';
   byId('fName').value = task ? task.name : '';
-  byId('fDirection').value = task ? task.direction : 'import';
+  let dir = task ? task.direction : 'import';
+  if (task) {
+    const srcUsb = (task.source || '').toUpperCase().startsWith('USB:');
+    const dstUsb = (task.target || '').toUpperCase().startsWith('USB:');
+    const inferred = srcUsb && !dstUsb ? 'import' : (!srcUsb && dstUsb ? 'export' : dir);
+    if (inferred !== dir) {
+      dir = inferred;
+      notify('已按所选目录自动校正备份方向，保存后生效');
+    }
+  }
+  byId('fDirection').value = dir;
   byId('fMode').value = task ? task.mode : 'versioned';
   byId('fSource').value = task ? task.source : 'USB:';
   byId('fTarget').value = task ? task.target : '';
@@ -429,9 +469,14 @@ async function loadDir() {
 }
 function openDirModal(fieldId) {
   dirFieldId = fieldId;
-  const current = byId(fieldId).value.trim();
-  dirRoot = current.toUpperCase().startsWith('USB:') ? 'usb' : 'nas';
-  dirPath = dirRoot === 'usb' ? 'USB:' : '';
+  const isImport = byId('fDirection').value === 'import';
+  const wantUsb = isImport ? fieldId === 'fSource' : fieldId === 'fTarget';
+  dirRoot = wantUsb ? 'usb' : 'nas';
+  dirPath = wantUsb ? 'USB:' : '';
+  const side = wantUsb ? 'USB 设备' : '机主数据目录';
+  const role = fieldId === 'fSource' ? '源目录' : '目标目录';
+  byId('dirTitle').textContent = '选择' + role + '（' + side + '）';
+  byId('dirSubtitle').textContent = '方向已锁定在' + side + '，逐层点击进入，可选中当前层';
   doc.querySelectorAll('[data-root]').forEach(b => b.classList.toggle('is-active', b.getAttribute('data-root') === dirRoot));
   byId('dirModal').hidden = false;
   loadDir();
