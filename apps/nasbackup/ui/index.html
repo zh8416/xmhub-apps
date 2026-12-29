@@ -11,7 +11,7 @@
   <title>多版本备份</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=0.1.1" />
+  <link rel="stylesheet" href="./styles.css?v=0.1.2" />
   <style>
     [hidden]{display:none!important}
     .nb-card{background:var(--surface-glass-3);border:0.5px solid var(--border-hairline);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0;overflow:hidden}
@@ -52,6 +52,13 @@
     .nb-version-item{padding:10px;border-radius:10px;border:0.5px solid var(--border-hairline);margin-bottom:8px;cursor:pointer;background:var(--surface-glass-2)}
     .nb-version-item.is-active{border-color:var(--accent-primary);background:var(--surface-recessed)}
     .nb-log-line{font-size:11px;color:var(--text-muted);white-space:pre-wrap;word-break:break-all;background:var(--surface-recessed);border-radius:8px;padding:8px;margin-top:8px;max-height:120px;overflow:auto}
+    .nb-tree-children{margin-left:16px;border-left:1px solid var(--border-hairline);padding-left:8px}
+    .nb-node-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:13px;color:var(--text-primary);min-width:0}
+    .nb-node-row:hover{background:var(--surface-recessed)}
+    .nb-toggle{border:0;background:transparent;color:var(--text-secondary);cursor:pointer;width:18px;padding:0;flex:0 0 18px;font-size:12px}
+    .nb-node-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+    .nb-node-meta{font-size:11px;color:var(--text-muted);white-space:nowrap}
+    .nb-version-item.is-open{border-color:var(--accent-primary)}
     @media (max-width:640px){.nb-form-grid{grid-template-columns:1fr}}
   </style>
 </head>
@@ -108,7 +115,7 @@
               <div class="nb-progress"><div id="runtimeBar"></div></div>
               <div id="runtimeDetail" class="hg-field-hint" style="margin-top:8px">正在统计源文件…</div>
             </div>
-            <footer class="hg-plugin-kicker">插件版本 0.1.1 · 多版本备份</footer>
+            <footer class="hg-plugin-kicker">插件版本 0.1.2 · 多版本备份</footer>
           </section>
 
           <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -124,7 +131,7 @@
           <section id="page-browser" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">版本浏览器</h2><p class="hg-plugin-kicker">选择任务与历史版本，逐层预览文件结构，下载或自选版本还原</p></div>
+                <div><h2 class="hg-dm-panel-title">版本浏览器</h2><p class="hg-plugin-kicker">选择任务与历史版本，点击版本弹窗查看文件夹结构与备份日期时间</p></div>
               </div>
               <div class="nb-field" style="margin-bottom:10px">
                 <label for="browserTaskSelect">备份任务</label>
@@ -132,17 +139,8 @@
               </div>
               <div id="browserEmpty" class="hg-field-hint">请先创建一个备份任务，并执行至少一次备份。</div>
               <div id="browserBody" hidden>
-                <h3 class="hg-dm-panel-title" style="font-size:13px;margin:6px 0">历史版本</h3>
-                <div id="versionList" class="nb-scroller" style="max-height:220px"></div>
-                <h3 class="hg-dm-panel-title" style="font-size:13px;margin:14px 0 6px">版本内文件结构</h3>
-                <div id="versionBreadcrumb" class="nb-breadcrumb"></div>
-                <div id="versionTree" class="nb-scroller"></div>
-                <div class="nb-actions">
-                  <button id="btnRestoreSelected" class="hg-btn hg-btn-primary hg-btn-sm" type="button">还原所选</button>
-                  <button id="btnRestoreAll" class="hg-btn hg-btn-glass hg-btn-sm" type="button">还原整个版本</button>
-                  <button id="btnClearSelected" class="hg-btn hg-btn-glass hg-btn-sm" type="button">清空勾选</button>
-                  <span id="selectedHint" class="nb-tag">未勾选</span>
-                </div>
+                <h3 class="hg-dm-panel-title" style="font-size:13px;margin:6px 0">历史版本（点击查看版本内文件结构）</h3>
+                <div id="versionList" class="nb-scroller" style="max-height:60vh"></div>
               </div>
             </section>
           </section>
@@ -159,12 +157,12 @@
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
-              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 多版本备份</h2><p class="hg-plugin-kicker">版本 0.1.1 · 类群晖 Hyper Backup 的开放仓库多版本备份</p></div>
+              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 多版本备份</h2><p class="hg-plugin-kicker">版本 0.1.2 · 类群晖 Hyper Backup 的开放仓库多版本备份</p></div>
               <div class="hg-plugin-info-list">
                 <p class="hg-field-hint"><strong>备份仓库</strong>：每个任务对应一个 <code>任务ID.nbk</code> 目录，内含 <code>repo.json</code>、<code>Versionlog/</code>、<code>Pool/file_pool/</code>、<code>Pool/chunk_index/</code>、<code>Control/</code>、<code>Config/</code> 与 <code>Guard/</code>。目录内不呈现原始文件树，外部看到的是版本清单与内容寻址数据块；仓库平时设为只读，防止误改误删。</p>
                 <p class="hg-field-hint"><strong>分块去重与增量</strong>：文件按 4 MiB 固定分块，逐块以 SHA-256 命名写入数据池；未变化的块跨版本、跨文件直接复用，修改大文件时仅新增变化块。索引与数据块均为开放 JSON / 二进制格式，即使插件不在也能按清单手工恢复。</p>
                 <p class="hg-field-hint"><strong>多版本与轮换</strong>：每次执行生成 17 位时间戳版本清单，记录该版本完整文件树、大小、修改时间与新增/修改摘要。可选择「按份数轮换」「Smart Recycle（24 小时内每小时、1–30 天每天、更早每周保留最早版本）」或「保留全部」；轮换后自动回收无引用索引与数据块。</p>
-                <p class="hg-field-hint"><strong>版本浏览器与自选还原</strong>：按时间点查看版本列表，逐层进入任意版本内的目录结构，下载单个文件（≤ 64 MB），勾选文件或目录还原到指定目录，或直接还原整个版本；还原逐块校验 SHA-256，冲突可选跳过、覆盖或改名，并保留源文件修改时间。</p>
+                <p class="hg-field-hint"><strong>版本浏览器与自选还原</strong>：按时间点查看版本列表，点击某个版本后弹窗展示备份日期时间与文件夹树形结构（可展开/折叠目录、全部展开/折叠，不再平铺所有文件）；可下载单个文件（≤ 64 MB），勾选文件或目录还原到指定目录，或直接还原整个版本；还原逐块校验 SHA-256，冲突可选跳过、覆盖或改名，并保留源文件修改时间。</p>
                 <p class="hg-field-hint"><strong>过滤与定时</strong>：支持包含/排除后缀、文件大小范围、隐藏文件开关，以及每日 / 每周定时执行；手动与定时共用串行队列，避免并发写同一仓库。</p>
                 <p class="hg-field-hint"><strong>完整性检查</strong>：对全部版本的索引与数据块逐一重新计算 SHA-256，发现缺失或损坏会明确列出；所有任务变更、执行、还原与检查结果均写入审计日志。</p>
                 <p class="hg-field-hint"><strong>安全边界</strong>：源目录、仓库目录与还原目标均限定在机主数据目录内，拒绝符号链接与 <code>..</code> 越界，且备份源与仓库目录不能相互包含。当前版本面向本机多版本归档；如需异地灾备，请另外保留一份外部介质副本（3-2-1 原则）。</p>
@@ -277,6 +275,35 @@
         </div>
       </div>
 
+      <div id="versionModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog nb-modal-card" role="dialog" aria-modal="true" aria-labelledby="versionModalTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="versionModalTitle" class="hg-modal-title">版本内文件结构</h2>
+              <p id="versionModalSubtitle" class="hg-modal-subtitle"></p>
+            </div>
+            <button class="hg-modal-close-btn" type="button" data-modal-close="versionModal" aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <div class="nb-actions" style="margin:0 0 8px">
+              <button id="btnExpandAll" class="hg-btn hg-btn-glass hg-btn-sm" type="button">全部展开</button>
+              <button id="btnCollapseAll" class="hg-btn hg-btn-glass hg-btn-sm" type="button">全部折叠</button>
+              <span class="nb-spacer"></span>
+              <span id="versionMeta" class="nb-tag"></span>
+            </div>
+            <div id="versionTree" class="nb-scroller"></div>
+          </div>
+          <div class="hg-modal-footer" style="flex-wrap:wrap;gap:6px">
+            <button id="btnRestoreSelected" class="hg-btn hg-btn-primary hg-btn-sm" type="button">还原所选</button>
+            <button id="btnRestoreAll" class="hg-btn hg-btn-glass hg-btn-sm" type="button">还原整个版本</button>
+            <button id="btnClearSelected" class="hg-btn hg-btn-glass hg-btn-sm" type="button">清空勾选</button>
+            <span id="selectedHint" class="nb-tag">未勾选</span>
+            <span class="nb-spacer"></span>
+            <button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-modal-close="versionModal">关闭</button>
+          </div>
+        </div>
+      </div>
+
       <div id="confirmModal" class="hg-modal-overlay" hidden>
         <div class="hg-modal-dialog nb-modal-card" role="dialog" aria-modal="true" aria-labelledby="confirmTitle">
           <div class="hg-modal-header">
@@ -296,6 +323,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=0.1.1" defer></script>
+  <script src="app.js?v=0.1.2" defer></script>
 </body>
 </html>

@@ -11,7 +11,8 @@ const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
 let toastTimer = null, statusData = null, logData = [];
 let editingId = '', pickerFieldId = '', pickerRef = 'NAS:/';
 let confirmCallback = null, pollTimer = null;
-let browseTask = '', browseVersion = '', browsePath = '', browseData = null;
+let browseTask = '', browseVersion = '', browseData = null;
+let expanded = new Set(), allDirPaths = [];
 let selected = new Set(), restoreWhole = false, restoreTarget = '';
 
 function detectChannel() {
@@ -313,6 +314,73 @@ function renderBrowserTaskSelect() {
   }
 }
 
+function collectDirs(node) {
+  if (node.type !== 'd') return;
+  allDirPaths.push(node.path);
+  (node.children || []).forEach(collectDirs);
+}
+function folderStats(node) {
+  let files = 0, size = 0;
+  (node.children || []).forEach(c => {
+    if (c.type === 'f') { files += 1; size += Number(c.size || 0); }
+    else { const s = folderStats(c); files += s.files; size += s.size; }
+  });
+  return { files, size };
+}
+function renderNode(node) {
+  if (node.type === 'f') {
+    return '<div class="nb-node-row">' +
+      '<span class="nb-toggle"></span>' +
+      '<input type="checkbox" data-sel="' + esc(node.path) + '"' + (selected.has(node.path) ? ' checked' : '') + ' />' +
+      '<span class="nb-node-name" title="' + esc(node.path) + '">📄 ' + esc(node.name) + '</span>' +
+      '<span class="nb-node-meta">' + esc(fmtSize(node.size)) + ' · ' + node.blocks + ' 块</span>' +
+      '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-download="' + esc(node.path) + '">下载</button></div>';
+  }
+  const isOpen = expanded.has(node.path);
+  const st = folderStats(node);
+  let html = '<div class="nb-node-row">' +
+    '<button type="button" class="nb-toggle" data-toggle-dir="' + esc(node.path) + '" aria-label="' +
+    (isOpen ? '折叠' : '展开') + '">' + (isOpen ? '▾' : '▸') + '</button>' +
+    '<input type="checkbox" data-sel="' + esc(node.path) + '"' + (selected.has(node.path) ? ' checked' : '') + ' />' +
+    '<span class="nb-node-name" data-toggle-dir="' + esc(node.path) + '">📁 ' +
+    esc(node.path ? node.name : '根目录') + '</span>' +
+    '<span class="nb-node-meta">' + st.files + ' 文件 · ' + esc(fmtSize(st.size)) + '</span></div>';
+  if (isOpen) {
+    const kids = (node.children || []).map(renderNode).join('');
+    html += '<div class="nb-tree-children">' + (kids || '<p class="hg-field-hint">空文件夹</p>') + '</div>';
+  }
+  return html;
+}
+function renderTree() {
+  const data = browseData;
+  if (!data) return;
+  byId('versionTree').innerHTML = renderNode(data.tree);
+  byId('selectedHint').textContent = selected.size ? ('已勾选 ' + selected.size + ' 项') : '未勾选';
+}
+async function openVersionModal(version) {
+  if (!browseTask || !version) return;
+  try {
+    const data = await api('version_tree', { taskId: browseTask, version: version });
+    browseVersion = version;
+    browseData = data;
+    selected.clear();
+    allDirPaths = [];
+    collectDirs(data.tree);
+    expanded = new Set(['']);
+    allDirPaths.filter(p => p && p.indexOf('/') < 0).forEach(p => expanded.add(p));
+    byId('versionModalTitle').textContent = '版本内文件结构';
+    byId('versionModalSubtitle').textContent = '备份日期时间：' +
+      (data.timeText || fmtTime(data.createdAt)) +
+      ' · 来源：' + (data.source || '—') + ' · 版本 ' + version;
+    byId('versionMeta').textContent = data.fileCount + ' 个文件 · ' +
+      fmtSize(data.totalSize) + ' · 新增 ' + fmtSize(data.addedBytes);
+    renderTree();
+    openModal('versionModal');
+    await loadVersions(true);
+  } catch (exc) {
+    notify(exc.message || '读取版本文件树失败', true);
+  }
+}
 async function loadVersions(keepSelection) {
   if (!browseTask) {
     byId('browserEmpty').hidden = false;
@@ -325,67 +393,22 @@ async function loadVersions(keepSelection) {
     const data = await api('versions', { taskId: browseTask });
     const items = data.items || [];
     if (!keepSelection || !items.some(v => v.version === browseVersion)) {
-      browseVersion = items.length ? items[0].version : '';
-      browsePath = '';
+      browseVersion = '';
       selected.clear();
     }
     byId('versionList').innerHTML = items.length ? items.map(v =>
-      '<div class="nb-version-item' + (v.version === browseVersion ? ' is-active' : '') +
+      '<div class="nb-version-item' + (v.version === browseVersion ? ' is-open' : '') +
       '" data-version="' + esc(v.version) + '">' +
       '<div class="nb-card-head" style="margin-bottom:4px"><span class="nb-card-title">' +
       esc(v.timeText || fmtTime(v.createdAt)) + '</span><span class="nb-spacer"></span>' +
       tag(v.fileCount + ' 文件') + tag(fmtSize(v.totalSize)) + '</div>' +
       '<div class="nb-task-line" style="margin-top:2px"><span>新增 ' + esc(fmtSize(v.addedBytes)) +
       ' · 新增文件 ' + (v.addedFiles || 0) + ' · 修改 ' + (v.modifiedFiles || 0) +
-      ' · 版本 ' + esc(v.version) + '</span></div></div>'
+      ' · 版本 ' + esc(v.version) + ' · 点击查看文件结构 ›</span></div></div>'
     ).join('') : '<p class="hg-field-hint">该任务尚未执行备份，请先在「备份任务」中立即备份。</p>';
-    if (browseVersion) await loadTree();
-    else byId('versionTree').innerHTML = '';
   } catch (exc) {
     showError(exc.message || '读取版本失败');
   }
-}
-
-async function loadTree() {
-  if (!browseTask || !browseVersion) return;
-  try {
-    const data = await api('browse_version', {
-      taskId: browseTask, version: browseVersion, path: browsePath,
-    });
-    browseData = data;
-    renderTree();
-  } catch (exc) {
-    showError(exc.message || '读取版本文件树失败');
-  }
-}
-function renderTree() {
-  const data = browseData;
-  if (!data) return;
-  const parts = browsePath ? browsePath.split('/') : [];
-  let crumb = '<button type="button" data-crumb="">根目录</button>';
-  let acc = '';
-  parts.forEach(p => {
-    acc = acc ? (acc + '/' + p) : p;
-    crumb += ' <span>/</span> <button type="button" data-crumb="' + esc(acc) + '">' + esc(p) + '</button>';
-  });
-  byId('versionBreadcrumb').innerHTML = crumb;
-  const rows = [];
-  (data.dirs || []).forEach(d => {
-    rows.push('<div class="nb-tree-row">' +
-      '<input type="checkbox" data-sel="' + esc(d.path) + '"' + (selected.has(d.path) ? ' checked' : '') + ' />' +
-      '<span class="nb-tree-name" data-dir="' + esc(d.path) + '">📁 ' + esc(d.name) + '</span>' +
-      '<span class="nb-tree-meta">' + d.fileCount + ' 文件 · ' + esc(fmtSize(d.size)) + '</span></div>');
-  });
-  (data.files || []).forEach(f => {
-    rows.push('<div class="nb-tree-row">' +
-      '<input type="checkbox" data-sel="' + esc(f.path) + '"' + (selected.has(f.path) ? ' checked' : '') + ' />' +
-      '<span class="nb-tree-name" title="' + esc(f.path) + '">📄 ' + esc(f.name) + '</span>' +
-      '<span class="nb-tree-meta">' + esc(fmtSize(f.size)) + ' · ' + f.blocks + ' 块</span>' +
-      '<button class="hg-btn hg-btn-glass hg-btn-sm" type="button" data-download="' + esc(f.path) + '">下载</button></div>');
-  });
-  byId('versionTree').innerHTML = rows.length ? rows.join('') :
-    '<p class="hg-field-hint">此目录下没有文件（可能源文件为空或被过滤规则排除）。</p>';
-  byId('selectedHint').textContent = selected.size ? ('已勾选 ' + selected.size + ' 项') : '未勾选';
 }
 
 async function refresh() {
@@ -540,28 +563,22 @@ async function confirmRestore() {
 
 function bind() {
   doc.addEventListener('click', async ev => {
-    const el = ev.target.closest('button,[data-dir],[data-dirref],[data-version],[data-modal-close]');
+    const el = ev.target.closest('button,[data-dirref],[data-version],[data-toggle-dir],[data-modal-close]');
     if (!el) return;
     if (el.dataset.modalClose) { closeModal(el.dataset.modalClose); return; }
-    if (el.dataset.dir) {
-      browsePath = el.dataset.dir;
-      await loadTree();
-      return;
-    }
-    if (el.dataset.crumb !== undefined) {
-      browsePath = el.dataset.crumb;
-      await loadTree();
-      return;
-    }
     if (el.dataset.dirref !== undefined) {
       await loadDir(el.dataset.dirref);
       return;
     }
+    if (el.dataset.toggleDir !== undefined) {
+      const p = el.dataset.toggleDir;
+      if (expanded.has(p)) expanded.delete(p);
+      else expanded.add(p);
+      renderTree();
+      return;
+    }
     if (el.dataset.version) {
-      browseVersion = el.dataset.version;
-      browsePath = '';
-      selected.clear();
-      await loadVersions(true);
+      await openVersionModal(el.dataset.version);
       return;
     }
     const id = el.id;
@@ -584,6 +601,8 @@ function bind() {
     if (id === 'btnRestoreAll') { openRestoreModal(true); return; }
     if (id === 'btnConfirmRestore') { await confirmRestore(); return; }
     if (id === 'btnClearSelected') { selected.clear(); renderTree(); return; }
+    if (id === 'btnExpandAll') { expanded = new Set(allDirPaths); renderTree(); return; }
+    if (id === 'btnCollapseAll') { expanded = new Set(['']); renderTree(); return; }
     if (id === 'btnRefreshLogs') {
       const logs = await api('operations', { limit: 60 });
       logData = logs.items || [];
@@ -621,7 +640,7 @@ function bind() {
     }
     if (el.dataset.browse) {
       browseTask = el.dataset.browse;
-      browseVersion = ''; browsePath = ''; selected.clear();
+      browseVersion = ''; browseData = null; selected.clear();
       byId('browserTaskSelect').value = browseTask;
       switchPage('browser');
       await loadVersions(false);
@@ -656,7 +675,7 @@ function bind() {
     const el = ev.target;
     if (el.id === 'browserTaskSelect') {
       browseTask = el.value;
-      browseVersion = ''; browsePath = ''; selected.clear();
+      browseVersion = ''; browseData = null; selected.clear();
       loadVersions(false);
       return;
     }

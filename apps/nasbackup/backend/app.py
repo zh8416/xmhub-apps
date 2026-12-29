@@ -17,7 +17,7 @@ _START_LOCK = threading.Lock()
 
 READ_ACTIONS = {
     'status', 'mount_info', 'browse_dir', 'versions', 'browse_version',
-    'operations', 'repo_info',
+    'version_tree', 'operations', 'repo_info',
 }
 WRITE_ACTIONS = {
     'create_task', 'update_task', 'delete_task', 'toggle_task', 'run_task',
@@ -90,6 +90,9 @@ def _dispatch(action, owner, data):
         return engine.browse_version(owner, str(data.get('taskId') or ''),
                                      str(data.get('version') or ''),
                                      str(data.get('path') or ''))
+    if action == 'version_tree':
+        return engine.version_tree(owner, str(data.get('taskId') or ''),
+                                   str(data.get('version') or ''))
     if action == 'repo_info':
         return engine.repo_info(owner, str(data.get('taskId') or ''))
     if action == 'operations':

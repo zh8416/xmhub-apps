@@ -21,7 +21,7 @@ import time
 import uuid
 from pathlib import Path
 
-VERSION = '0.1.1'
+VERSION = '0.1.2'
 BASE = Path('/data/backup/plugins/nasbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -247,6 +247,40 @@ def browse_dir(owner: str, ref: str) -> dict:
         'parent': ref_of(owner, parent) if parent else '',
         'dirs': dirs,
         'files': files,
+    }
+
+
+def version_tree(owner: str, task_id: str, version: str) -> dict:
+    """返回指定版本的完整目录树（精简字段），供弹窗以文件夹层级形式展示。"""
+    task = _get_task(task_id)
+    doc = _load_version(_task_repo(task), version)
+
+    def slim(node: dict, rel: str) -> dict:
+        out = {'type': node.get('type'), 'name': node.get('name', ''), 'path': rel}
+        if node.get('type') == 'f':
+            out.update({
+                'size': int(node.get('size') or 0),
+                'mtime': int(node.get('mtime') or 0),
+                'blocks': int(node.get('blocks') or 0),
+            })
+            return out
+        children = []
+        for name, child in sorted((node.get('children') or {}).items(),
+                                  key=lambda kv: (0 if kv[1].get('type') == 'd' else 1, kv[0].lower())):
+            children.append(slim(child, (rel + '/' + name).lstrip('/')))
+        out['children'] = children
+        return out
+
+    return {
+        'ok': True,
+        'version': version,
+        'createdAt': doc.get('createdAt', 0),
+        'timeText': _fmt_time(doc.get('createdAt', 0)),
+        'source': doc.get('source', ''),
+        'fileCount': doc.get('fileCount', 0),
+        'totalSize': doc.get('totalSize', 0),
+        'addedBytes': doc.get('addedBytes', 0),
+        'tree': slim(doc['tree'], ''),
     }
 
 
