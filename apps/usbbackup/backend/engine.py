@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.2'
+VERSION = '1.0.3'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -29,7 +29,8 @@ USER_RE = re.compile(r'^u\d+$')
 USB_LABEL_RE = re.compile(r'^[A-Za-z0-9_\-\u4e00-\u9fff .]{1,64}$')
 VERSION_DIR_RE = re.compile(r'^(.+)-(\d{17})\.usbbackup$')
 PROGRESS_LINE_RE = re.compile(
-    r'^\s*([\d,]+)\s+(\d+)%\s+([\d.]+[KMGTP]?i?B/s)\s+(\d+:\d+:\d+)\s+\(xfr#(\d+)'
+    r'^\s*([\d,]+)\s+(\d+)%\s+([\d.]+[KMGTP]?i?B/s)\s+(\d+:\d+:\d+)(?:\s+\(xfr#(\d+)[^)]*\))?',
+    re.IGNORECASE,
 )
 
 MODES = ('versioned', 'mirror', 'incremental')
@@ -683,7 +684,11 @@ def execute_task(owner: str, task: dict) -> dict:
                 progress['percent'] = int(m.group(2))
                 progress['speed'] = m.group(3)
                 progress['eta'] = m.group(4)
-                progress['doneFiles'] = int(m.group(5))
+                if m.group(5):
+                    progress['doneFiles'] = int(m.group(5))
+                elif progress['totalBytes']:
+                    estimated = round(progress['doneBytes'] / progress['totalBytes'] * progress['totalFiles'])
+                    progress['doneFiles'] = min(progress['totalFiles'], estimated)
                 _runtime['progress'] = dict(progress)
                 _save_runtime()
 
