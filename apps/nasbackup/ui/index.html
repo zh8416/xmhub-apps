@@ -3,6 +3,8 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="csrf-token" content="__CSRF_TOKEN__" />
+  <meta name="session-token" content="__SESSION_TOKEN__" />
   <meta name="plugin-base-path" content="__COMMUNITY_BASE_PATH__" />
   <meta name="plugin-market-path" content="__PLUGIN_MARKET_PATH__" />
   <meta name="plugin-shell-selector" content="[data-workbench-root]" />
@@ -13,7 +15,7 @@
   <title>多版本备份</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=0.2.5" />
+  <link rel="stylesheet" href="./styles.css?v=0.2.6" />
 </head>
 <body>
   <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
@@ -158,7 +160,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">任务概况</h2></div>
               <div id="ovTasks" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker">插件版本 0.2.5 · 多版本备份</footer>
+            <footer class="hg-plugin-kicker">插件版本 0.2.6 · 多版本备份</footer>
           </section>
 
           <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -200,7 +202,7 @@
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
-              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 多版本备份</h2><p class="hg-plugin-kicker">版本 0.2.5 · 类群晖 Hyper Backup 的开放仓库多版本备份</p></div>
+              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 多版本备份</h2><p class="hg-plugin-kicker">版本 0.2.6 · 类群晖 Hyper Backup 的开放仓库多版本备份</p></div>
               <div class="hg-plugin-info-list">
                 <p class="hg-field-hint"><strong>备份仓库</strong>：每个任务对应一个 <code>任务ID.nbk</code> 目录，内含 <code>repo.json</code>、<code>Versionlog/</code>、<code>Pool/file_pool/</code>、<code>Pool/chunk_index/</code>、<code>Control/</code>、<code>Config/</code> 与 <code>Guard/</code>。目录内不呈现原始文件树，外部看到的是版本清单与内容寻址数据块；仓库平时设为只读，防止误改误删。</p>
                 <p class="hg-field-hint"><strong>分块去重与增量</strong>：文件按 4 MiB 固定分块，逐块以 SHA-256 命名写入数据池；未变化的块跨版本、跨文件直接复用，修改大文件时仅新增变化块。索引与数据块均为开放 JSON / 二进制格式，即使插件不在也能按清单手工恢复。</p>
@@ -385,6 +387,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=0.2.5" defer></script>
+  <script src="app.js?v=0.2.6" defer></script>
 </body>
 </html>

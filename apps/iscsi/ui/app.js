@@ -870,9 +870,9 @@ loadAll();
     window.__XMHUB_ACTIVE_START__ = runPlugin(activeRoot, window.__XMHUB_ACTIVE_CTX__ || {});
     return;
   }
-  const uiRegistry = (globalThis.XiaomiNasPluginUI = globalThis.XiaomiNasPluginUI || window.XiaomiNasPluginUI || {});
-  window.XiaomiNasPluginUI = uiRegistry;
-  uiRegistry['iscsi'] = {
+  // 与上游 devicemanager.js 的 $y() 一致：遍历所有可能的 realm 注册适配器，
+  // 覆盖 PC 微应用沙箱下 globalThis / window / rawWindow / proxyWindow 不一致的情况。
+  const mountAdapter = {
     mount(root, context) {
       const ctx = context || {};
       window.__XMHUB_ACTIVE_ROOT__ = root;
@@ -880,6 +880,28 @@ loadAll();
       return runPlugin(root, ctx);
     }
   };
+  const realms = [];
+  if (typeof globalThis !== 'undefined') realms.push(globalThis);
+  if (typeof window !== 'undefined') {
+    realms.push(window);
+    try {
+      if (window.rawWindow) realms.push(window.rawWindow);
+      if (window.proxyWindow) realms.push(window.proxyWindow);
+    } catch (_) {}
+  }
+  try {
+    if (globalThis.rawWindow) realms.push(globalThis.rawWindow);
+    if (globalThis.proxyWindow) realms.push(globalThis.proxyWindow);
+  } catch (_) {}
+  const seenRealms = new Set();
+  for (const realm of realms) {
+    if (!realm || seenRealms.has(realm)) continue;
+    seenRealms.add(realm);
+    try {
+      realm.XiaomiNasPluginUI = realm.XiaomiNasPluginUI || {};
+      realm.XiaomiNasPluginUI['iscsi'] = mountAdapter;
+    } catch (_) {}
+  }
   if (document.querySelector('[data-workbench-root]')) {
     runPlugin(document, {});
   }

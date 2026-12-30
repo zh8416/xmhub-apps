@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.2.11` / `plugin-events-v0.2.11` |
-| 安装包 | `events-0.2.11.mihub`（206,595 bytes，SHA-256 `bb9949bedb86e7320b9a498fc1f326c5f1d4320e463e73f2090c6074cae48f82`；外层 `.mihub` 含 ECDSA 随机签名；历史包体 SHA-256 `de3b37d817d2fdb089a9b373f5528d83d3328f22a3d3ba45d5f8d14085ce3968`） |
+| 当前版本 / Release | `0.2.12` / `plugin-events-v0.2.12`（待发布） |
+| 安装包 | `events-0.2.12.mihub`（待构建，哈希待发布后回填；历史 0.2.11 包 SHA-256 `bb9949bedb86e7320b9a498fc1f326c5f1d4320e463e73f2090c6074cae48f82`） |
 
 > 0.2.6 仅将插件显示名称改为「事件通知中心(测试)」，便于暂缓调试期间在扩展市场与桌面入口区分；功能与 0.2.5 一致。
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59106`、`port=19895`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
@@ -62,6 +62,7 @@
 - [x] 规则与静默：最低记录级别、去重窗口、静默时段、静默标签保存与生效
 - [x] 通知渠道：PushPlus 与通用 Webhook 新增 / 编辑 / 启停 / 删除，Token 掩码回显与保留原值
 - [x] 修复初始化 DOM 搬移导致的页面卡死、页签不切换与弹窗透明问题
+- [ ] 0.2.12 按上游 `$y()` 实现多 realm 适配器注册（globalThis/window/rawWindow/proxyWindow）并补齐会话 meta（待发布与实机验收）
 - [ ] 0.2.11 修复市场内联挂载 `Invalid base URL`：API_BASE 与图标 URL 归一化为绝对地址，适配器注册同时挂 globalThis/window（已发布，待实机验收）
 - [ ] 0.2.10 修复内联挂载 API 基址与图标路径、按上游条件显示返回按钮（已发布，待实机验收）
 - [ ] 0.2.9 第一行对齐上游：恢复内联挂载并注册 `XiaomiNasPluginUI` 适配器、补齐 `plugin-market-path`、内联样式移入插件壳、返回与提醒键按上游样式显示且可正常跳转（已发布，待实机验收）
