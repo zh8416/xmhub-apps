@@ -8,7 +8,7 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.2.3` / `plugin-nasbackup-v0.2.3`（待发布） |
+| 当前版本 / Release | `0.2.3` / `plugin-nasbackup-v0.2.3` |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59108`、`port=19898`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
@@ -76,7 +76,7 @@
 - [x] 0.2.0 本地 / WebDAV / rsync 仓库位置：任务弹窗顶部新增「本地 / WebDAV / rsync」选择，原「仓库存放目录」改为「路径选择」并逐层浏览对应位置；任务卡片「仓库只读」标签改显示任务类型与远程同步状态；参数校验拒绝主机、模块、路径注入，密码不回传前端
 - [x] 0.2.0 群晖 10.20.2.2 只读探测：`test_remote` 与 `browse_remote` 对 rsync daemon（873，模块 `NetBackup`）及 WebDAV（5005）均连接成功、目录列表正常；本地引擎冒烟测试覆盖本地任务全量/增量/树形浏览及远程任务配置、同步调用与状态脱敏
 - [x] 0.2.0 实机安装 0.2.0：`xmhub-nasbackup.service` active、桌面投影保留、原有本地任务未受影响；前端五个资源 200，`status` 返回 `version=0.2.0` 且不含远程密码；实机 `test_remote` / `browse_remote` 对群晖两条通道均只读通过
-- [ ] 0.2.3 第一行对齐上游：恢复内联挂载并注册 `XiaomiNasPluginUI` 适配器、补齐 `plugin-market-path`、内联样式移入插件壳、返回与提醒键按上游样式显示且可正常跳转（待发布与实机验收）
+- [ ] 0.2.3 第一行对齐上游：恢复内联挂载并注册 `XiaomiNasPluginUI` 适配器、补齐 `plugin-market-path`、内联样式移入插件壳、返回与提醒键按上游样式显示且可正常跳转（已发布，待实机验收）
 - [ ] 0.2.2 修复 PC 客户端「插件界面入口未注册」：移除 `plugin-inline-selector` 统一走 Hub iframe 挂载；返回按钮按上游条件（非桌面微应用 + 市场路径匹配）显示（已发布，待实机验收）
 - [ ] 0.2.1 顶栏对齐上游：图标左侧新增「返回插件市场」，右上角新增通知中心铃铛（原右上角按钮左移），手机端按钮高度收敛至 34px、图标等比缩小（已发布，待实机验收）
 - [ ] 0.2.0 远程实际写入同步（待用户确认后在群晖 `NetBackup` 下做端到端写入与还原验证）
