@@ -10,7 +10,11 @@ if (ctx && ctx.basePath) window.__XMHUB_BASE_PATH__ = ctx.basePath;
 const byId = id => doc.getElementById(id);
 const API_BASE = (() => {
   const raw = (ctx && ctx.basePath) || window.__MICRO_APP_PUBLIC_PATH__;
-  if (raw) return String(raw).split(/[?#]/)[0].replace(/\/+$/, '') + '/';
+  if (raw) {
+    const clean = String(raw).split(/[?#]/)[0].replace(/\/+$/, '') + '/';
+    try { return new URL(clean, document.baseURI || window.location.href).href; }
+    catch (_) { return clean; }
+  }
   return document.baseURI;
 })();
 let toastTimer = null, busy = false, scanData = null, channels = [], editingChannelId = '';
@@ -67,7 +71,8 @@ function initShellChrome() {
   // 与上游一致：仅非 PC 微应用通道、且市场路径为插件中心根路径时才显示返回按钮
   const brandLogo = doc.querySelector('.hg-brand-logo');
   if (brandLogo && ctx && ctx.basePath) {
-    brandLogo.src = String(ctx.basePath).replace(/[?#].*$/, '').replace(/\/+$/, '') + '/icon.png';
+    try { brandLogo.src = new URL('icon.png', API_BASE).href; }
+    catch (_) { brandLogo.src = String(ctx.basePath).replace(/[?#].*$/, '').replace(/\/+$/, '') + '/icon.png'; }
   }
   const marketMeta = document.querySelector('meta[name="plugin-market-path"]');
   const marketPath = (ctx && ctx.marketPath) || (marketMeta && marketMeta.content || '').trim();
@@ -553,8 +558,9 @@ refreshAll(false);
     window.__XMHUB_ACTIVE_START__ = runPlugin(activeRoot, window.__XMHUB_ACTIVE_CTX__ || {});
     return;
   }
-  window.XiaomiNasPluginUI = window.XiaomiNasPluginUI || {};
-  window.XiaomiNasPluginUI['events'] = {
+  const uiRegistry = (globalThis.XiaomiNasPluginUI = globalThis.XiaomiNasPluginUI || window.XiaomiNasPluginUI || {});
+  window.XiaomiNasPluginUI = uiRegistry;
+  uiRegistry['events'] = {
     mount(root, context) {
       const ctx = context || {};
       window.__XMHUB_ACTIVE_ROOT__ = root;
