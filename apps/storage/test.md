@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.4.11` / `plugin-storage-v0.4.11`（待发布） |
-| 安装包 | `storage-0.4.11.mihub`（待构建，哈希待发布后回填；历史 0.4.10 包 SHA-256 `55e6d5c989bf786dd6f984e311a153dfe3200125efe21297f5f23fe111b7c5f0`） |
+| 当前版本 / Release | `0.4.11` / `plugin-storage-v0.4.11` |
+| 安装包 | `storage-0.4.11.mihub`（242,926 bytes，SHA-256 `194608cf8840d4d2fdb2aba118399df95c20b22f98ae93f9a869caa15ce93172`；外层 `.mihub` 含 ECDSA 随机签名；历史包体 SHA-256 `55e6d5c989bf786dd6f984e311a153dfe3200125efe21297f5f23fe111b7c5f0`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59105`、`port=19894`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
@@ -68,7 +68,7 @@
 - [x] 0.4.2 重复条目勾选反转与快速起播：重复文件默认勾选建议删除项（红底白勾 + 红边框，语义「勾选即删除」），组底部「忽略重复」仅隐藏当前组（重新扫描后再出现），「删除已勾选」红字按钮无二次确认直接移入自建回收站并隐藏该组，删除与还原后不触发实时重扫；回收站永久删除仍保留二次确认与后端 `confirm` 校验。视频播放改为 10 秒 faststart 头段快速起播 + 20–180 秒长段流式续播，解决 moov 在尾部的大文件直接流式起播慢的问题；实机 6.5 GB / 100 Mbps 视频 10 秒头段 1.71 s 生成、20 秒长段 2.75 s 生成，版本 0.4.2、服务 active、前端与配置接口正常
 - [x] 0.4.3 双缓冲防黑屏与分段缓存上限：播放器改为两个 `<video>` 叠放，新片段在隐藏层加载、首帧 `loadeddata` 就绪后才切换显示，拖动定位、长段续播与暂停/继续均保留上一帧、不再黑屏；`segments/` 缓存增加 1.5 GB 总容量上限（叠加原有 40 个文件数上限，按最旧优先清理），避免高码率长段堆积占用 NAS 空间。实机版本 0.4.3、服务 active、前端资源与配置接口正常
 - [x] 0.4.4 预览提示固定单行：播放器下方提示行固定 18px 单行高度、`nowrap` + 省略号，播放/定位/暂停与代理生成过程统一只显示简短标签（如「原片直出（内置播放器）」「NAS 代理生成中 N%」），不再在单行与两行间切换导致手机端视频区域上下微动。实机版本 0.4.4、服务 active、前端资源与配置接口正常
-- [ ] 0.4.11 修复市场内联挂载 `Invalid base URL`：API_BASE 与图标 URL 归一化为绝对地址，适配器注册同时挂 globalThis/window（待发布与实机验收）
+- [ ] 0.4.11 修复市场内联挂载 `Invalid base URL`：API_BASE 与图标 URL 归一化为绝对地址，适配器注册同时挂 globalThis/window（已发布，待实机验收）
 - [ ] 0.4.10 修复内联挂载 API 基址与图标路径、按上游条件显示返回按钮（已发布，待实机验收）
 - [ ] 0.4.9 第一行对齐上游：恢复内联挂载并注册 `XiaomiNasPluginUI` 适配器、补齐 `plugin-market-path`、内联样式移入插件壳、返回与提醒键按上游样式显示且可正常跳转（已发布，待实机验收）
 - [ ] 0.4.8 修复 PC 客户端「插件界面入口未注册」：移除 `plugin-inline-selector` 统一走 Hub iframe 挂载；返回按钮按上游条件（非桌面微应用 + 市场路径匹配）显示（已发布，待实机验收）
