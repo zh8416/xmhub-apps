@@ -23,7 +23,7 @@ from pathlib import Path
 
 import remote
 
-VERSION = '0.2.0'
+VERSION = '0.2.1'
 BASE = Path('/data/backup/plugins/nasbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
@@ -1222,7 +1222,7 @@ def _execute_task(owner: str, task: dict) -> dict:
         _update_runtime(progress, force=True)
         return result
     except Exception as exc:
-        log('backup %s failed: %s' % (task['id'], exc))
+        log('备份任务 %s 失败：%s' % (task['id'], exc))
         try:
             _atomic_write(paths['status'], json.dumps({
                 'state': 'failed', 'lastVersion': ts, 'error': str(exc),
@@ -1460,13 +1460,13 @@ def check_trigger(owner: str) -> None:
         if sched.get('type') == 'weekly' and int(sched.get('weekday', 0)) != now.weekday():
             continue
         if _runtime['running']:
-            log('scheduled task skipped (busy): %s' % task['id'])
+            log('定时任务跳过（正在执行其它任务）：%s' % task['id'])
             continue
-        log('scheduled task triggered: %s' % task['id'])
+        log('定时任务触发：%s' % task['id'])
         try:
             run_task_now(owner, task['id'])
         except Exception as exc:
-            log('scheduled task failed %s: %s' % (task['id'], exc))
+            log('定时任务执行失败 %s：%s' % (task['id'], exc))
 
 
 def _daemon_loop() -> None:
@@ -1479,7 +1479,7 @@ def _daemon_loop() -> None:
                     _save_runtime()
                 check_trigger(_owner)
         except Exception as exc:
-            log('daemon tick failed: %s' % exc)
+            log('守护循环异常：%s' % exc)
         time.sleep(15)
 
 

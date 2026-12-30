@@ -8,8 +8,7 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.2.0` / `plugin-nasbackup-v0.2.0` |
-| 安装包 | `nasbackup-0.2.0.mihub`（196,790 bytes）；包体 `package.zip` SHA-256 `7edaba89ad721a36121b1b7e5f1c1c278b0063ae92073bc9fc5dc285f9716ee4`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 当前版本 / Release | `0.2.1` / `plugin-nasbackup-v0.2.1`（待发布；历史 0.2.0 安装包 `nasbackup-0.2.0.mihub`，196,790 bytes，包体 `package.zip` SHA-256 `7edaba89ad721a36121b1b7e5f1c1c278b0063ae92073bc9fc5dc285f9716ee4`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59108`、`port=19898`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
@@ -77,7 +76,9 @@
 - [x] 0.2.0 本地 / WebDAV / rsync 仓库位置：任务弹窗顶部新增「本地 / WebDAV / rsync」选择，原「仓库存放目录」改为「路径选择」并逐层浏览对应位置；任务卡片「仓库只读」标签改显示任务类型与远程同步状态；参数校验拒绝主机、模块、路径注入，密码不回传前端
 - [x] 0.2.0 群晖 10.20.2.2 只读探测：`test_remote` 与 `browse_remote` 对 rsync daemon（873，模块 `NetBackup`）及 WebDAV（5005）均连接成功、目录列表正常；本地引擎冒烟测试覆盖本地任务全量/增量/树形浏览及远程任务配置、同步调用与状态脱敏
 - [x] 0.2.0 实机安装 0.2.0：`xmhub-nasbackup.service` active、桌面投影保留、原有本地任务未受影响；前端五个资源 200，`status` 返回 `version=0.2.0` 且不含远程密码；实机 `test_remote` / `browse_remote` 对群晖两条通道均只读通过
+- [ ] 0.2.1 顶栏对齐上游：图标左侧新增「返回插件市场」，右上角新增通知中心铃铛（原右上角按钮左移），手机端按钮高度收敛至 34px、图标等比缩小（待发布与实机验收）
 - [ ] 0.2.0 远程实际写入同步（待用户确认后在群晖 `NetBackup` 下做端到端写入与还原验证）
+- [ ] 0.2.1 运行记录汉化：前端将事件名与字段键映射为中文并格式化字节数/耗时/结果，已有英文历史记录同步中文显示；后端 `engine.log` 日志行改中文（待发布与实机验收）
 - [ ] 定时执行与桌面端 / 手机端界面截图（待补）
 
 ## 截图证据

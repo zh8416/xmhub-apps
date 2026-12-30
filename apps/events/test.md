@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.2.6` / `plugin-events-v0.2.6` |
-| 安装包 | `events-0.2.6.mihub`（202,195 bytes）；包体 `package.zip` SHA-256 `f0751914a972ebd7cfd94a08c402fb682ad8e973999f65368559e0703e655cb1`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 当前版本 / Release | `0.2.7` / `plugin-events-v0.2.7`（待发布） |
+| 安装包 | `events-0.2.7.mihub`（待构建，哈希待发布后回填；历史包体 SHA-256 `f0751914a972ebd7cfd94a08c402fb682ad8e973999f65368559e0703e655cb1`） |
 
 > 0.2.6 仅将插件显示名称改为「事件通知中心(测试)」，便于暂缓调试期间在扩展市场与桌面入口区分；功能与 0.2.5 一致。
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59106`、`port=19895`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
@@ -62,6 +62,7 @@
 - [x] 规则与静默：最低记录级别、去重窗口、静默时段、静默标签保存与生效
 - [x] 通知渠道：PushPlus 与通用 Webhook 新增 / 编辑 / 启停 / 删除，Token 掩码回显与保留原值
 - [x] 修复初始化 DOM 搬移导致的页面卡死、页签不切换与弹窗透明问题
+- [ ] 0.2.7 顶栏对齐上游：图标左侧新增「返回插件市场」，右上角新增通知中心铃铛（原右上角按钮左移），手机端按钮高度收敛至 34px、图标等比缩小（待发布与实机验收）
 - [ ] PushPlus 真实账号推送到达与手机端接收截图
 - [ ] 通用 Webhook 对接第三方平台联调
 

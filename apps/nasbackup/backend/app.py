@@ -33,7 +33,7 @@ def _start(owner):
         if _STARTED:
             return
         engine.set_owner(owner)
-        engine.log('nasbackup plugin started for %s' % owner)
+        engine.log('多版本备份插件已启动，机主：%s' % owner)
         _STARTED = True
 
 
@@ -136,7 +136,7 @@ def application(environ, start_response):
     try:
         _start(owner)
     except Exception as exc:
-        engine.log('startup failed: ' + str(exc))
+        engine.log('插件启动失败：' + str(exc))
         return _respond(start_response, '500 Internal Server Error', {'ok': False, 'error': '服务初始化失败'})
 
     path = environ.get('PATH_INFO', '')
@@ -166,6 +166,6 @@ def application(environ, start_response):
     except KeyError:
         return _respond(start_response, '404 Not Found', {'ok': False, 'error': '任务或版本不存在'})
     except Exception as exc:
-        engine.log('api %s failed: %s' % (action, exc))
+        engine.log('接口 %s 执行失败：%s' % (action, exc))
         return _respond(start_response, '500 Internal Server Error',
                         {'ok': False, 'error': '内部服务处理异常，请稍后重试'})

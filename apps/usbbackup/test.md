@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.10` / `plugin-usbbackup-v1.0.10` |
-| 安装包 | `usbbackup-1.0.10.mihub`（226,391 bytes），SHA-256 `fc975ee1edc2f83b49043f25a6d584999c4785a19a767048a0c0aadebafd5fb7` |
+| 当前版本 / Release | `1.0.11` / `plugin-usbbackup-v1.0.11`（待发布） |
+| 安装包 | `usbbackup-1.0.11.mihub`（待构建，哈希待发布后回填；历史包体 SHA-256 `fc975ee1edc2f83b49043f25a6d584999c4785a19a767048a0c0aadebafd5fb7`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59107`、`port=19897`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
@@ -70,6 +70,7 @@
 - [x] 版本目录时间校正：`rsync -a` 会同步源目录 mtime 导致版本目录显示时间与备份时间不符；1.0.7 在备份成功后将版本根目录 mtime 校正为实际备份时间（内部文件保留原始时间），轮换与基准选择改为按目录名时间戳排序；已有三个版本目录按名校正为 13:00:00 / 15:21:39 / 15:36:53
 - [x] 实时进度与统计实测：300 MB 探针捕获 0% → 23% → 53% 递增进度、已传输字节数及 37.45 / 56.73 MB/s 实时速度；审计与运行记录准确显示 `314572800 bytes / 300.0 MB`（修复 `--human-readable` 导致统计为 `0 B` 的问题）
 - [x] 路径安全边界、方向推断、rsync 参数构造、进度解析、Smart Recycle 轮换与任务增删改的本地离线单测通过
+- [ ] 1.0.11 顶栏对齐上游：图标左侧新增「返回插件市场」，右上角新增通知中心铃铛（原刷新/新建任务左移），手机端按钮高度收敛至 34px、图标等比缩小（待发布与实机验收）
 - [ ] USB → NAS 导入方向的多版本 + Smart Recycle 分级轮换、插入即备份触发
 - [ ] 增量同步（跳过 / 覆盖 / 保留双方）、镜像同步（`--delete`）实机回归
 - [ ] 后缀 / 大小 / 隐藏文件过滤实机回归

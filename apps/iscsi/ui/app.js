@@ -8,7 +8,7 @@
 const doc = document;
 const byId = id => doc.getElementById(id);
 const client = window.XiaomiPluginClient;
-const VERSION = '1.0.16';
+const VERSION = '1.0.17';
 const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
 
 let toastTimer = null, busy = false;
@@ -94,7 +94,87 @@ function installViewport(shell, mode) {
   window.setInterval(schedule, 800);
 }
 
+function initShellChrome() {
+  const marketPathOf = () => {
+    const meta = document.querySelector('meta[name="plugin-market-path"]');
+    const raw = (meta && meta.content || '').trim();
+    if (raw && raw.startsWith('/') && !raw.startsWith('__')) return raw;
+    const m = (location.pathname || '').match(/^(\/plugin\/u\d+\/pluginhub\/)/);
+    return m ? m[1] : '/';
+  };
+  const goMarket = () => {
+    if (window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage({ type: 'xiaomi-nas-return-to-market' }, location.origin);
+        return;
+      } catch (_) {}
+    }
+    location.assign(marketPathOf());
+  };
+  const returnBtn = byId('returnToMarket');
+  if (returnBtn) returnBtn.addEventListener('click', goMarket);
+
+  const bell = byId('notifBell');
+  const pop = byId('notifPopover');
+  const list = byId('notifList');
+  const count = byId('notifCount');
+  const badge = byId('notifBadge');
+  const closeBtn = byId('notifClose');
+  if (!bell || !pop || !list) return;
+  const setOpen = open => {
+    pop.hidden = !open;
+    bell.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  const renderNotifs = items => {
+    const arr = Array.isArray(items) ? items : [];
+    if (count) count.textContent = arr.length ? arr.length + ' 条' : '';
+    if (badge) {
+      badge.textContent = arr.length > 99 ? '99+' : String(arr.length);
+      badge.hidden = !arr.length;
+    }
+    if (!arr.length) {
+      list.innerHTML = '<div class="hg-notif-empty">暂无提醒</div>';
+      return;
+    }
+    list.innerHTML = arr.slice(0, 30).map(n => {
+      const title = esc(n.title || n.summary || n.message || '通知');
+      const detail = esc(n.message || n.detail || n.body || '');
+      const rawTime = Number(n.createdAt || n.at || 0);
+      const when = rawTime ? esc(new Date(rawTime > 1e12 ? rawTime : rawTime * 1000).toLocaleString('zh-CN')) : '';
+      return '<div class="hg-state-panel hg-notif-item"><div class="hg-notif-item-meta-row"><strong>' + title + '</strong><span>' + when + '</span></div>' +
+        (detail ? '<div class="hg-field-hint">' + detail + '</div>' : '') + '</div>';
+    }).join('');
+  };
+  const loadNotifs = async () => {
+    try {
+      const res = await fetch('/api/notifications', { credentials: 'include', headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      renderNotifs(data && data.notifications);
+    } catch (_) {
+      if (count) count.textContent = '';
+      if (badge) badge.hidden = true;
+      list.innerHTML = '<div class="hg-notif-empty">当前入口无法读取通知中心，请返回插件市场查看提醒。<div class="hg-notif-link-row" style="justify-content:center;margin-top:10px"><button id="notifGoMarket" class="hg-btn hg-btn-glass hg-btn-sm" type="button">返回插件市场</button></div></div>';
+      const go = byId('notifGoMarket');
+      if (go) go.addEventListener('click', goMarket);
+    }
+  };
+  bell.addEventListener('click', () => {
+    const open = pop.hidden;
+    setOpen(open);
+    if (open) loadNotifs();
+  });
+  if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+  document.addEventListener('click', ev => {
+    if (!pop.hidden && !pop.contains(ev.target) && !bell.contains(ev.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !pop.hidden) setOpen(false);
+  });
+}
+
 function initShell() {
+  if (typeof initShellChrome === "function") initShellChrome();
   const shell = byId('iscsiAppShell');
   if (!shell) return;
   const mode = detectChannel();

@@ -75,7 +75,87 @@ function installViewport(shell, mode) {
   }
   window.addEventListener('resize', schedule, { passive: true });
 }
+function initShellChrome() {
+  const marketPathOf = () => {
+    const meta = document.querySelector('meta[name="plugin-market-path"]');
+    const raw = (meta && meta.content || '').trim();
+    if (raw && raw.startsWith('/') && !raw.startsWith('__')) return raw;
+    const m = (location.pathname || '').match(/^(\/plugin\/u\d+\/pluginhub\/)/);
+    return m ? m[1] : '/';
+  };
+  const goMarket = () => {
+    if (window.parent && window.parent !== window) {
+      try {
+        window.parent.postMessage({ type: 'xiaomi-nas-return-to-market' }, location.origin);
+        return;
+      } catch (_) {}
+    }
+    location.assign(marketPathOf());
+  };
+  const returnBtn = byId('returnToMarket');
+  if (returnBtn) returnBtn.addEventListener('click', goMarket);
+
+  const bell = byId('notifBell');
+  const pop = byId('notifPopover');
+  const list = byId('notifList');
+  const count = byId('notifCount');
+  const badge = byId('notifBadge');
+  const closeBtn = byId('notifClose');
+  if (!bell || !pop || !list) return;
+  const setOpen = open => {
+    pop.hidden = !open;
+    bell.setAttribute('aria-expanded', open ? 'true' : 'false');
+  };
+  const renderNotifs = items => {
+    const arr = Array.isArray(items) ? items : [];
+    if (count) count.textContent = arr.length ? arr.length + ' 条' : '';
+    if (badge) {
+      badge.textContent = arr.length > 99 ? '99+' : String(arr.length);
+      badge.hidden = !arr.length;
+    }
+    if (!arr.length) {
+      list.innerHTML = '<div class="hg-notif-empty">暂无提醒</div>';
+      return;
+    }
+    list.innerHTML = arr.slice(0, 30).map(n => {
+      const title = esc(n.title || n.summary || n.message || '通知');
+      const detail = esc(n.message || n.detail || n.body || '');
+      const rawTime = Number(n.createdAt || n.at || 0);
+      const when = rawTime ? esc(new Date(rawTime > 1e12 ? rawTime : rawTime * 1000).toLocaleString('zh-CN')) : '';
+      return '<div class="hg-state-panel hg-notif-item"><div class="hg-notif-item-meta-row"><strong>' + title + '</strong><span>' + when + '</span></div>' +
+        (detail ? '<div class="hg-field-hint">' + detail + '</div>' : '') + '</div>';
+    }).join('');
+  };
+  const loadNotifs = async () => {
+    try {
+      const res = await fetch('/api/notifications', { credentials: 'include', headers: { Accept: 'application/json' } });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      const data = await res.json();
+      renderNotifs(data && data.notifications);
+    } catch (_) {
+      if (count) count.textContent = '';
+      if (badge) badge.hidden = true;
+      list.innerHTML = '<div class="hg-notif-empty">当前入口无法读取通知中心，请返回插件市场查看提醒。<div class="hg-notif-link-row" style="justify-content:center;margin-top:10px"><button id="notifGoMarket" class="hg-btn hg-btn-glass hg-btn-sm" type="button">返回插件市场</button></div></div>';
+      const go = byId('notifGoMarket');
+      if (go) go.addEventListener('click', goMarket);
+    }
+  };
+  bell.addEventListener('click', () => {
+    const open = pop.hidden;
+    setOpen(open);
+    if (open) loadNotifs();
+  });
+  if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
+  document.addEventListener('click', ev => {
+    if (!pop.hidden && !pop.contains(ev.target) && !bell.contains(ev.target)) setOpen(false);
+  });
+  document.addEventListener('keydown', ev => {
+    if (ev.key === 'Escape' && !pop.hidden) setOpen(false);
+  });
+}
+
 function initShell() {
+  if (typeof initShellChrome === "function") initShellChrome();
   const shell = byId('nasbackupAppShell');
   if (!shell) return;
   const mode = detectChannel();
@@ -296,17 +376,67 @@ function renderTasks() {
   }).join('') : '<p class="hg-field-hint">暂无备份任务。</p>';
 }
 
+const LOG_EVENTS = {
+  mkdir_dir: '新建文件夹',
+  create_task: '创建备份任务',
+  update_task: '修改备份任务',
+  delete_task: '删除备份任务',
+  delete_version: '删除历史版本',
+  sync_remote: '远程同步',
+  run_task: '执行备份',
+  restore: '还原备份',
+  verify: '完整性检查'
+};
+const LOG_FIELDS = {
+  name: '任务名称', ref: '路径', version: '版本', ok: '结果',
+  fileCount: '文件数', totalSize: '总大小', addedBytes: '新增写入', reusedBytes: '复用数据',
+  duration: '耗时', prunedVersions: '轮换清理版本', gcFiles: '回收数据块', versionCount: '版本总数',
+  remoteSync: '远程同步', restoredFiles: '还原文件数', restoredBytes: '还原大小',
+  skipped: '跳过数', conflict: '同名冲突', target: '还原目标',
+  versions: '版本数', checkedChunks: '校验数据块', checkedIndexes: '校验索引',
+  errors: '异常', error: '错误', uploaded: '上传数据块', deleted: '清理数据块',
+  transferredBytes: '传输大小', message: '说明', status: '状态', host: '主机',
+  port: '端口', protocol: '协议', path: '路径'
+};
+const LOG_BYTES_FIELDS = new Set([
+  'totalSize', 'addedBytes', 'reusedBytes', 'restoredBytes', 'transferredBytes'
+]);
+const LOG_CONFLICTS = { skip: '跳过', rename: '重命名', overwrite: '覆盖' };
+
+function fmtLogValue(key, value) {
+  if (value == null || value === '') return '';
+  if (typeof value === 'boolean') {
+    return key === 'ok' ? (value ? '成功' : '失败') : (value ? '是' : '否');
+  }
+  if (LOG_BYTES_FIELDS.has(key)) return fmtSize(value);
+  if (key === 'duration') return Number(value || 0) + ' 秒';
+  if (key === 'conflict') return LOG_CONFLICTS[value] || String(value);
+  if (Array.isArray(value)) {
+    if (!value.length) return '';
+    return value.map(v => (typeof v === 'object' ? JSON.stringify(v) : String(v))).join('、');
+  }
+  if (typeof value === 'object') {
+    const inner = Object.keys(value).map(k => {
+      if (k === 'ok') return value[k] ? '成功' : '失败';
+      const text = fmtLogValue(k, value[k]);
+      return text ? (LOG_FIELDS[k] || k) + '：' + text : '';
+    }).filter(Boolean).join('、');
+    return inner || JSON.stringify(value);
+  }
+  return String(value);
+}
+
 function renderLogs() {
   byId('logRows').innerHTML = logData.length ? logData.map(item => {
     const parts = [];
     Object.keys(item).forEach(k => {
       if (['at', 'event', 'taskId'].indexOf(k) >= 0) return;
-      const v = item[k];
-      if (v == null || v === '') return;
-      parts.push(k + ': ' + (typeof v === 'object' ? JSON.stringify(v) : String(v)));
+      const text = fmtLogValue(k, item[k]);
+      if (!text) return;
+      parts.push((LOG_FIELDS[k] || k) + '：' + text);
     });
     return '<div style="margin-bottom:8px"><div class="nb-task-line" style="margin-top:0">' +
-      pill(item.event, item.ok === false ? 'warn' : 'success') +
+      pill(LOG_EVENTS[item.event] || item.event, item.ok === false ? 'warn' : 'success') +
       '<span>' + esc(fmtTime(item.at)) + '</span>' +
       (item.taskId ? tag(item.taskId) : '') + '</div>' +
       (parts.length ? '<div class="nb-log-line">' + esc(parts.join(' · ')) + '</div>' : '') + '</div>';
