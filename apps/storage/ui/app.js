@@ -9,7 +9,11 @@ const doc = mountRoot || document;
 if (ctx && ctx.basePath) window.__XMHUB_BASE_PATH__ = ctx.basePath;
 const byId = id => doc.getElementById(id);
 const client = window.XiaomiPluginClient;
-const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
+const API_BASE = (() => {
+  const raw = (ctx && ctx.basePath) || window.__MICRO_APP_PUBLIC_PATH__;
+  if (raw) return String(raw).split(/[?#]/)[0].replace(/\/+$/, '') + '/';
+  return document.baseURI;
+})();
 let toastTimer = null, busy = false, scanData = null, trashData = null;
 let previewItems = [], previewIndex = 0, confirmCallback = null, copyPathText = '';
 let previewBlobUrl = '', pathDeleteRel = '', scopeOptions = [], activeScopeRow = null;
@@ -86,10 +90,14 @@ function installViewport(shell, mode) {
 }
 function initShellChrome() {
   // 与上游一致：仅非 PC 微应用通道、且市场路径为插件中心根路径时才显示返回按钮
+  const brandLogo = doc.querySelector('.hg-brand-logo');
+  if (brandLogo && ctx && ctx.basePath) {
+    brandLogo.src = String(ctx.basePath).replace(/[?#].*$/, '').replace(/\/+$/, '') + '/icon.png';
+  }
   const marketMeta = document.querySelector('meta[name="plugin-market-path"]');
   const marketPath = (ctx && ctx.marketPath) || (marketMeta && marketMeta.content || '').trim();
   const isDesktop = typeof detectChannel === 'function' && detectChannel() === 'desktop_micro_app';
-  const showReturn = !isDesktop && /^\/(?:plugin\/u?\d+\/pluginhub\/)?$/.test(marketPath);
+  const showReturn = /^\/(?:plugin\/u?\d+\/pluginhub\/)?$/.test(marketPath) && (!ctx || typeof ctx.onReturn === 'function');
   const goMarket = () => {
     if (ctx && typeof ctx.onReturn === 'function') {
       try { ctx.onReturn(); return; } catch (_) {}

@@ -23,7 +23,7 @@ from pathlib import Path
 
 import remote
 
-VERSION = '0.2.3'
+VERSION = '0.2.4'
 BASE = Path('/data/backup/plugins/nasbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'
