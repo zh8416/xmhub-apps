@@ -8,7 +8,7 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.2.6` / `plugin-nasbackup-v0.2.6` |
+| 当前版本 / Release | `0.2.7` / `plugin-nasbackup-v0.2.7`（待发布） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59108`、`port=19898`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 

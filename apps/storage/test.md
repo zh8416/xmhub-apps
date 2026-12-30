@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.4.12` / `plugin-storage-v0.4.12` |
-| 安装包 | `storage-0.4.12.mihub`（243,594 bytes，SHA-256 `c429f84cad5bce6b176948e11fc84e6bd118645a9a9f727fd88b3b75fab62603`；外层 `.mihub` 含 ECDSA 随机签名；历史包体 SHA-256 `194608cf8840d4d2fdb2aba118399df95c20b22f98ae93f9a869caa15ce93172`） |
+| 当前版本 / Release | `0.4.13` / `plugin-storage-v0.4.13`（待发布） |
+| 安装包 | `storage-0.4.13.mihub`（待构建，哈希待发布后回填；历史包体 SHA-256 `c429f84cad5bce6b176948e11fc84e6bd118645a9a9f727fd88b3b75fab62603`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59105`、`port=19894`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 

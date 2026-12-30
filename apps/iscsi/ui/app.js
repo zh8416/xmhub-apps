@@ -10,7 +10,7 @@ const doc = mountRoot || document;
 if (ctx && ctx.basePath) window.__XMHUB_BASE_PATH__ = ctx.basePath;
 const byId = id => doc.getElementById(id);
 const client = window.XiaomiPluginClient;
-const VERSION = '1.0.19';
+const VERSION = '1.0.23';
 const API_BASE = (() => {
   const raw = (ctx && ctx.basePath) || window.__MICRO_APP_PUBLIC_PATH__;
   if (raw) {

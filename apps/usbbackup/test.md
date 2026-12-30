@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.16` / `plugin-usbbackup-v1.0.16` |
-| 安装包 | `usbbackup-1.0.16.mihub`（231,835 bytes，SHA-256 `3c21ad98410e8e07783c6e9fd6655cbd4da46593e43ee564878344ab7d398ac7`；外层 `.mihub` 含 ECDSA 随机签名；历史包体 SHA-256 `c4108ecd4c7a66842274e15f741144ea8eb264999d2b88deaa0e41d5d2367c41`） |
+| 当前版本 / Release | `1.0.17` / `plugin-usbbackup-v1.0.17`（待发布） |
+| 安装包 | `usbbackup-1.0.17.mihub`（待构建，哈希待发布后回填；历史包体 SHA-256 `3c21ad98410e8e07783c6e9fd6655cbd4da46593e43ee564878344ab7d398ac7`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59107`、`port=19897`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
