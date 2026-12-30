@@ -8,7 +8,7 @@
 const doc = document;
 const byId = id => doc.getElementById(id);
 const client = window.XiaomiPluginClient;
-const VERSION = '1.0.17';
+const VERSION = '1.0.18';
 const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
 
 let toastTimer = null, busy = false;
@@ -95,13 +95,11 @@ function installViewport(shell, mode) {
 }
 
 function initShellChrome() {
-  const marketPathOf = () => {
-    const meta = document.querySelector('meta[name="plugin-market-path"]');
-    const raw = (meta && meta.content || '').trim();
-    if (raw && raw.startsWith('/') && !raw.startsWith('__')) return raw;
-    const m = (location.pathname || '').match(/^(\/plugin\/u\d+\/pluginhub\/)/);
-    return m ? m[1] : '/';
-  };
+  // 与上游一致：仅非 PC 微应用通道、且市场路径为插件中心根路径时才显示返回按钮
+  const marketMeta = document.querySelector('meta[name="plugin-market-path"]');
+  const marketPath = (marketMeta && marketMeta.content || '').trim();
+  const isDesktop = typeof detectChannel === 'function' && detectChannel() === 'desktop_micro_app';
+  const showReturn = !isDesktop && /^\/(?:plugin\/u?\d+\/pluginhub\/)?$/.test(marketPath);
   const goMarket = () => {
     if (window.parent && window.parent !== window) {
       try {
@@ -109,10 +107,13 @@ function initShellChrome() {
         return;
       } catch (_) {}
     }
-    location.assign(marketPathOf());
+    if (marketPath) location.assign(marketPath);
   };
   const returnBtn = byId('returnToMarket');
-  if (returnBtn) returnBtn.addEventListener('click', goMarket);
+  if (returnBtn) {
+    returnBtn.hidden = !showReturn;
+    if (showReturn) returnBtn.addEventListener('click', goMarket);
+  }
 
   const bell = byId('notifBell');
   const pop = byId('notifPopover');

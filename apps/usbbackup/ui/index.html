@@ -4,7 +4,6 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="plugin-base-path" content="__COMMUNITY_BASE_PATH__" />
-  <meta name="plugin-inline-selector" content="[data-workbench-root]" />
   <meta name="plugin-ui-engine" content="react-hyperglass" />
   <meta name="m5c-ui-engine" content="react-hyperglass" />
   <meta name="theme-color" content="#F2F5F9" />
@@ -141,7 +140,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">任务概况</h2></div>
               <div id="ovTasks" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker">插件版本 1.0.11 · USB备份</footer>
+            <footer class="hg-plugin-kicker">插件版本 1.0.12 · USB备份</footer>
           </section>
 
           <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -166,7 +165,7 @@
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
-              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 USB备份</h2><p class="hg-plugin-kicker">版本 1.0.11 · 类群晖 USB Copy 的 USB 导入 / 导出与版本轮换</p></div>
+              <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">关于 USB备份</h2><p class="hg-plugin-kicker">版本 1.0.12 · 类群晖 USB Copy 的 USB 导入 / 导出与版本轮换</p></div>
               <div class="hg-plugin-info-list">
                 <p class="hg-field-hint"><strong>设备发现</strong>：自动识别系统挂载在 /mnt 下的 USB 存储，显示卷标、设备、文件系统与容量，支持安全弹出（任务运行中禁止弹出）；不改动系统 udev、syshotplug 与挂载配置。</p>
                 <p class="hg-field-hint"><strong>导入 / 导出与方向锁定</strong>：支持 USB→NAS 导入与 NAS→USB 导出。先确认备份方向，源目录与目标目录即自动锁定在各自一侧，只能逐层点击本侧目录，避免方向与实际路径不一致；读写严格限定在机主数据目录与当前 USB 挂载点内，不接触系统目录。</p>
@@ -286,6 +285,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=1.0.11" defer></script>
+  <script src="app.js?v=1.0.12" defer></script>
 </body>
 </html>
