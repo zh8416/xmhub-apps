@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.22` / `plugin-iscsi-v1.0.22`（待发布） |
-| 安装包 | `iscsi-1.0.22.mihub`（待构建，哈希待发布后回填；历史 1.0.21 包 SHA-256 `527d01631918ddb357c451896410b4ac994583a351ca82d342d4f6c527a563e5`） |
+| 当前版本 / Release | `1.0.22` / `plugin-iscsi-v1.0.22` |
+| 安装包 | `iscsi-1.0.22.mihub`（1,300,323 bytes，SHA-256 `36e10b24f2e8bb536a75051ae1f1cc8a87ced20ec733255ada1818aa55d9da61`；外层 `.mihub` 含 ECDSA 随机签名；历史包体 SHA-256 `527d01631918ddb357c451896410b4ac994583a351ca82d342d4f6c527a563e5`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59103`、`port=19890`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；随包二进制出处与许可见仓库 `NOTICE.md` |
 
@@ -55,7 +55,7 @@
 - [x] 服务监听 3260、开机自启；卸载后状态与 LUN 数据保留
 - [x] Windows 11「iSCSI 发起程序」快速连接 / 发现目标 / 收藏的目标实测：目标正常发现并处于「已连接」状态（见下图）
 - [x] 多应用仓库统一源下的在线升级（从旧签名源迁移时先备份、卸载重装并恢复桌面投影）
-- [ ] 1.0.22 按上游 `$y()` 实现多 realm 适配器注册（globalThis/window/rawWindow/proxyWindow）并补齐会话 meta（待发布与实机验收）
+- [ ] 1.0.22 按上游 `$y()` 实现多 realm 适配器注册（globalThis/window/rawWindow/proxyWindow）并补齐会话 meta（已发布，待实机验收）
 - [ ] 1.0.21 修复市场内联挂载 `Invalid base URL`：API_BASE 与图标 URL 归一化为绝对地址，适配器注册同时挂 globalThis/window（已发布，待实机验收）
 - [ ] 1.0.20 修复内联挂载 API 基址与图标路径、按上游条件显示返回按钮（已发布，待实机验收）
 - [ ] 1.0.19 第一行对齐上游：恢复内联挂载并注册 `XiaomiNasPluginUI` 适配器、补齐 `plugin-market-path`、内联样式移入插件壳、返回与提醒键按上游样式显示且可正常跳转（已发布，待实机验收）

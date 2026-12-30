@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.16` / `plugin-usbbackup-v1.0.16`（待发布） |
-| 安装包 | `usbbackup-1.0.16.mihub`（待构建，哈希待发布后回填；历史 1.0.15 包 SHA-256 `c4108ecd4c7a66842274e15f741144ea8eb264999d2b88deaa0e41d5d2367c41`） |
+| 当前版本 / Release | `1.0.16` / `plugin-usbbackup-v1.0.16` |
+| 安装包 | `usbbackup-1.0.16.mihub`（231,835 bytes，SHA-256 `3c21ad98410e8e07783c6e9fd6655cbd4da46593e43ee564878344ab7d398ac7`；外层 `.mihub` 含 ECDSA 随机签名；历史包体 SHA-256 `c4108ecd4c7a66842274e15f741144ea8eb264999d2b88deaa0e41d5d2367c41`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59107`、`port=19897`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
@@ -70,7 +70,7 @@
 - [x] 版本目录时间校正：`rsync -a` 会同步源目录 mtime 导致版本目录显示时间与备份时间不符；1.0.7 在备份成功后将版本根目录 mtime 校正为实际备份时间（内部文件保留原始时间），轮换与基准选择改为按目录名时间戳排序；已有三个版本目录按名校正为 13:00:00 / 15:21:39 / 15:36:53
 - [x] 实时进度与统计实测：300 MB 探针捕获 0% → 23% → 53% 递增进度、已传输字节数及 37.45 / 56.73 MB/s 实时速度；审计与运行记录准确显示 `314572800 bytes / 300.0 MB`（修复 `--human-readable` 导致统计为 `0 B` 的问题）
 - [x] 路径安全边界、方向推断、rsync 参数构造、进度解析、Smart Recycle 轮换与任务增删改的本地离线单测通过
-- [ ] 1.0.16 按上游 `$y()` 实现多 realm 适配器注册（globalThis/window/rawWindow/proxyWindow）并补齐会话 meta（待发布与实机验收）
+- [ ] 1.0.16 按上游 `$y()` 实现多 realm 适配器注册（globalThis/window/rawWindow/proxyWindow）并补齐会话 meta（已发布，待实机验收）
 - [ ] 1.0.15 修复市场内联挂载 `Invalid base URL`：API_BASE 与图标 URL 归一化为绝对地址，适配器注册同时挂 globalThis/window（已发布，待实机验收）
 - [ ] 1.0.14 修复内联挂载 API 基址与图标路径、按上游条件显示返回按钮（已发布，待实机验收）
 - [ ] 1.0.13 第一行对齐上游：恢复内联挂载并注册 `XiaomiNasPluginUI` 适配器、补齐 `plugin-market-path`、内联样式移入插件壳、返回与提醒键按上游样式显示且可正常跳转（已发布，待实机验收）
