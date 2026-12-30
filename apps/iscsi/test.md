@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.23` / `plugin-iscsi-v1.0.23`（待发布） |
-| 安装包 | `iscsi-1.0.23.mihub`（待构建，哈希待发布后回填；历史包体 SHA-256 `36e10b24f2e8bb536a75051ae1f1cc8a87ced20ec733255ada1818aa55d9da61`） |
+| 当前版本 / Release | `1.0.23` / `plugin-iscsi-v1.0.23` |
+| 安装包 | `iscsi-1.0.23.mihub`（1,300,331 bytes）；包体 `package.zip` SHA-256 `2b255137cbb183ad512b3a970224aebecbd38f69075b9998bee9e8cba4be9624`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59103`、`port=19890`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；随包二进制出处与许可见仓库 `NOTICE.md` |
 

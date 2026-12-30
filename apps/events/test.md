@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.2.13` / `plugin-events-v0.2.13`（待发布） |
-| 安装包 | `events-0.2.13.mihub`（待构建，哈希待发布后回填；历史包体 SHA-256 `b92c735958999cdc0ff9c36f71c9059425bad5d1d76128312c62fe8357963a49`） |
+| 当前版本 / Release | `0.2.13` / `plugin-events-v0.2.13` |
+| 安装包 | `events-0.2.13.mihub`（207,248 bytes）；包体 `package.zip` SHA-256 `2c23f1f7b84fc7be151b4d3dbf2e7a654daa5628d5d59ee7f2e71d74b6cf6a00`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
 
 > 0.2.6 仅将插件显示名称改为「事件通知中心(测试)」，便于暂缓调试期间在扩展市场与桌面入口区分；功能与 0.2.5 一致。
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59106`、`port=19895`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
