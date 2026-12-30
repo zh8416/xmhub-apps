@@ -4,7 +4,9 @@
 (function () {
 'use strict';
 
-const doc = document;
+function runPlugin(mountRoot, ctx) {
+const doc = mountRoot || document;
+if (ctx && ctx.basePath) window.__XMHUB_BASE_PATH__ = ctx.basePath;
 const byId = id => doc.getElementById(id);
 const client = window.XiaomiPluginClient;
 const API_BASE = window.__MICRO_APP_PUBLIC_PATH__ || document.baseURI;
@@ -15,7 +17,7 @@ let dirEntries = [], confirmCallback = null, pollTimer = null;
 function detectChannel() {
   const path = (window.location && window.location.pathname) || '';
   const proto = ((window.location && window.location.protocol) || '').toLowerCase();
-  const base = (doc.querySelector('meta[name="plugin-base-path"]') || {}).content || '';
+  const base = (document.querySelector('meta[name="plugin-base-path"]') || {}).content || (window.__XMHUB_BASE_PATH__ || '');
   if (window.__MICRO_APP_ENVIRONMENT__ || window.__MICRO_APP_PUBLIC_PATH__ ||
       proto === 'file:' || /^\/[A-Za-z]:\/plugin\//.test(path) || /^\/[A-Za-z]:\/plugin\//.test(base)) {
     return 'desktop_micro_app';
@@ -77,10 +79,13 @@ function installViewport(shell, mode) {
 function initShellChrome() {
   // 与上游一致：仅非 PC 微应用通道、且市场路径为插件中心根路径时才显示返回按钮
   const marketMeta = document.querySelector('meta[name="plugin-market-path"]');
-  const marketPath = (marketMeta && marketMeta.content || '').trim();
+  const marketPath = (ctx && ctx.marketPath) || (marketMeta && marketMeta.content || '').trim();
   const isDesktop = typeof detectChannel === 'function' && detectChannel() === 'desktop_micro_app';
   const showReturn = !isDesktop && /^\/(?:plugin\/u?\d+\/pluginhub\/)?$/.test(marketPath);
   const goMarket = () => {
+    if (ctx && typeof ctx.onReturn === 'function') {
+      try { ctx.onReturn(); return; } catch (_) {}
+    }
     if (window.parent && window.parent !== window) {
       try {
         window.parent.postMessage({ type: 'xiaomi-nas-return-to-market' }, location.origin);
@@ -146,16 +151,16 @@ function initShellChrome() {
     if (open) loadNotifs();
   });
   if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
-  document.addEventListener('click', ev => {
+  doc.addEventListener('click', ev => {
     if (!pop.hidden && !pop.contains(ev.target) && !bell.contains(ev.target)) setOpen(false);
   });
-  document.addEventListener('keydown', ev => {
+  doc.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && !pop.hidden) setOpen(false);
   });
 }
 
 function initShell() {
-  if (typeof initShellChrome === "function") initShellChrome();
+  if (typeof initShellChrome === "function") initShellChrome(ctx);
   const shell = byId('usbbackupAppShell');
   if (!shell) return;
   const mode = detectChannel();
@@ -708,4 +713,27 @@ async function init() {
 }
 if (doc.readyState === 'loading') doc.addEventListener('DOMContentLoaded', init);
 else init();
+
+  return function unmountPlugin() {
+    try { if (typeof stopPlugin === 'function') stopPlugin(); } catch (_) {}
+  };
+}
+
+  const activeRoot = window.__XMHUB_ACTIVE_ROOT__;
+  if (activeRoot) {
+    window.__XMHUB_ACTIVE_START__ = runPlugin(activeRoot, window.__XMHUB_ACTIVE_CTX__ || {});
+    return;
+  }
+  window.XiaomiNasPluginUI = window.XiaomiNasPluginUI || {};
+  window.XiaomiNasPluginUI['usbbackup'] = {
+    mount(root, context) {
+      const ctx = context || {};
+      window.__XMHUB_ACTIVE_ROOT__ = root;
+      window.__XMHUB_ACTIVE_CTX__ = ctx;
+      return runPlugin(root, ctx);
+    }
+  };
+  if (document.querySelector('[data-workbench-root]')) {
+    runPlugin(document, {});
+  }
 })();

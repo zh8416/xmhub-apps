@@ -4,6 +4,9 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="plugin-base-path" content="__COMMUNITY_BASE_PATH__" />
+  <meta name="plugin-market-path" content="__PLUGIN_MARKET_PATH__" />
+  <meta name="plugin-shell-selector" content="[data-workbench-root]" />
+  <meta name="plugin-inline-selector" content="[data-workbench-root]" />
   <meta name="plugin-ui-engine" content="react-hyperglass" />
   <meta name="m5c-ui-engine" content="react-hyperglass" />
   <meta name="theme-color" content="#F2F5F9" />
@@ -11,6 +14,9 @@
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
   <link rel="stylesheet" href="./styles.css?v=24864529a2b93a19" />
+</head>
+<body>
+  <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
   <style>[hidden]{display:none!important}</style>
   <style id="iscsi-mobile-row-fix">
 @media (max-width: 640px) {
@@ -67,9 +73,7 @@
         }
       }
     </style>
-</head>
-<body>
-  <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
+
     <div class="hg-app-shell" id="iscsiAppShell" data-testid="standalone-workbench-iscsi">
       <div class="hg-desktop-scrollport" id="iscsiScrollport" data-hg-scroll-container="true">
         <header class="hg-topbar">
@@ -298,7 +302,7 @@
             </section>
           </section>
 
-          <footer class="hg-plugin-kicker" id="pluginVersion">插件版本 1.0.18 · iSCSI 网络硬盘</footer>
+          <footer class="hg-plugin-kicker" id="pluginVersion">插件版本 1.0.19 · iSCSI 网络硬盘</footer>
         </main>
       </div>
 
@@ -336,6 +340,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=1.0.18" defer></script>
+  <script src="app.js?v=1.0.19" defer></script>
 </body>
 </html>
