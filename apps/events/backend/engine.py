@@ -19,7 +19,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = '0.2.13'
+VERSION = '0.2.14'
 BASE = Path('/data/backup/plugins/events')
 STATE = BASE / 'state'
 CONFIG_FILE = STATE / 'config.json'

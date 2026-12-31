@@ -6366,3 +6366,57 @@ html {
     padding: 0 10px;
   }
 }
+
+/* === 插件自定义样式（内联挂载由 Hub link 加载） === */
+[hidden]{display:none!important}
+@media (max-width: 640px) {
+  #stTargetRows .hg-plugin-info-row {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title actions" "meta meta";
+    align-items: center;
+    row-gap: 4px;
+  }
+  #stTargetRows .hg-plugin-head-meta { display: contents; }
+  #stTargetRows .hg-plugin-head-meta > strong { grid-area: title; min-width: 0; }
+  #stTargetRows .hg-plugin-head-meta > .hg-plugin-kicker {
+    grid-area: meta;
+    margin-top: 0;
+  }
+  #stTargetRows .hg-plugin-info-row > .hg-wb-actions {
+    grid-area: actions;
+    justify-content: flex-end;
+    flex-wrap: nowrap;
+  }
+  #stTargetRows .hg-plugin-info-row > .hg-wb-actions > .hg-field-hint {
+    margin-top: 0;
+    white-space: nowrap;
+  }
+}
+/* 手机端顶栏按钮对齐上游提醒按钮高度（34px），桌面端保持原尺寸 */
+      @media (max-width: 640px) {
+        .hg-topbar-actions .hg-btn,
+        .hg-brand-zone .hg-btn-return {
+          height: 34px;
+          min-height: 34px;
+          padding: 0 10px;
+          gap: 4px;
+          font-size: 12.5px;
+        }
+        .hg-topbar-actions .hg-btn.hg-btn-topbar-compact {
+          width: 34px;
+          min-width: 34px;
+          height: 34px;
+          min-height: 34px;
+          padding: 0;
+        }
+        .hg-topbar-actions .hg-btn svg,
+        .hg-brand-zone .hg-btn-return svg {
+          width: 14px;
+          height: 14px;
+        }
+        .hg-topbar-actions .hg-btn.hg-notif-bell-btn svg {
+          width: 18px;
+          height: 18px;
+        }
+      }

@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.17'
+VERSION = '1.0.18'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'

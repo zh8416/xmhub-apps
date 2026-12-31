@@ -6366,3 +6366,83 @@ html {
     padding: 0 10px;
   }
 }
+
+/* === 插件自定义样式（内联挂载由 Hub link 加载） === */
+[hidden]{display:none!important}
+    .nb-card{background:var(--surface-glass-3);border:0.5px solid var(--border-hairline);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0;overflow:hidden}
+    .nb-card-head{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;margin-bottom:10px}
+    .nb-card-title{font-size:14px;font-weight:700;color:var(--text-primary);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .nb-spacer{flex:1 1 auto;min-width:8px}
+    .nb-row{display:flex;align-items:center;gap:10px;min-width:0;width:100%;padding:6px 0;border-bottom:0.5px solid var(--border-hairline)}
+    .nb-row:last-child{border-bottom:0}
+    .nb-row-k{flex:0 1 38%;min-width:0;color:var(--text-muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .nb-row-v{flex:1 1 62%;min-width:0;text-align:right;font-size:12px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .nb-task-name{font-size:14px;font-weight:700;color:var(--text-primary);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .nb-task-line{display:flex;align-items:center;gap:6px;margin-top:8px;min-width:0;font-size:12px;color:var(--text-muted);flex-wrap:wrap}
+    .nb-tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface-recessed);color:var(--text-secondary);border:0.5px solid var(--border-hairline);white-space:nowrap}
+    .nb-path{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--surface-recessed);border-radius:8px;padding:3px 8px;font-size:12px;color:var(--text-primary)}
+    .nb-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+    .nb-progress{height:8px;border-radius:999px;background:var(--surface-recessed);overflow:hidden;margin-top:10px}
+    .nb-progress>div{height:100%;width:0;background:var(--accent-primary);border-radius:999px;transition:width .4s ease}
+    .nb-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .nb-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+    .nb-field label{font-size:12px;color:var(--text-secondary)}
+    .nb-field .hg-input,.nb-field select{width:100%;min-width:0}
+    .nb-field-full{grid-column:1 / -1}
+    .nb-location-tabs{display:flex;gap:6px;flex-wrap:wrap}
+    .nb-loc-btn{border:0.5px solid var(--border-hairline);background:var(--surface-recessed);color:var(--text-secondary);border-radius:9px;padding:7px 14px;font-size:12px;cursor:pointer}
+    .nb-loc-btn.is-active{border-color:var(--accent-primary);background:var(--surface-glass-3);color:var(--accent-primary);font-weight:700}
+    .nb-remote-box{border:0.5px solid var(--border-hairline);border-radius:10px;background:var(--surface-recessed);padding:10px;margin-top:4px}
+    .nb-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-primary);cursor:pointer}
+    .nb-check input{margin:0;cursor:pointer}
+    .nb-dir-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer;font-size:13px;color:var(--text-primary);min-width:0}
+    .nb-dir-item:hover{background:var(--surface-recessed)}
+    .nb-dir-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .nb-modal-card{width:min(100%,680px);max-height:90vh;padding:16px;overflow:auto;background:var(--surface-glass-3);color:var(--text-primary)}
+    .nb-modal-card .hg-modal-header{padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid var(--border-hairline)}
+    .nb-modal-card .hg-modal-title{margin:0;font-size:15px;font-weight:700;color:var(--text-primary)}
+    .nb-scroller{max-height:56vh;overflow:auto;min-width:0}
+    .nb-tree-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;font-size:13px;color:var(--text-primary);min-width:0;border-bottom:0.5px solid var(--border-hairline)}
+    .nb-tree-row:hover{background:var(--surface-recessed)}
+    .nb-tree-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+    .nb-tree-meta{font-size:11px;color:var(--text-muted);white-space:nowrap}
+    .nb-breadcrumb{display:flex;align-items:center;gap:4px;flex-wrap:wrap;font-size:12px;color:var(--text-secondary);margin-bottom:8px}
+    .nb-breadcrumb button{border:0;background:transparent;color:var(--accent-primary);cursor:pointer;padding:2px 4px;font-size:12px}
+    .nb-version-item{padding:10px;border-radius:10px;border:0.5px solid var(--border-hairline);margin-bottom:8px;cursor:pointer;background:var(--surface-glass-2)}
+    .nb-version-item.is-active{border-color:var(--accent-primary);background:var(--surface-recessed)}
+    .nb-log-line{font-size:11px;color:var(--text-muted);white-space:pre-wrap;word-break:break-all;background:var(--surface-recessed);border-radius:8px;padding:8px;margin-top:8px;max-height:120px;overflow:auto}
+    .nb-tree-children{margin-left:16px;border-left:1px solid var(--border-hairline);padding-left:8px}
+    .nb-node-row{display:flex;align-items:center;gap:8px;padding:6px 8px;border-radius:8px;font-size:13px;color:var(--text-primary);min-width:0}
+    .nb-node-row:hover{background:var(--surface-recessed)}
+    .nb-toggle{border:0;background:transparent;color:var(--text-secondary);cursor:pointer;width:18px;padding:0;flex:0 0 18px;font-size:12px}
+    .nb-node-name{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;cursor:pointer}
+    .nb-node-meta{font-size:11px;color:var(--text-muted);white-space:nowrap}
+    .nb-version-item.is-open{border-color:var(--accent-primary)}
+    @media (max-width:640px){.nb-form-grid{grid-template-columns:1fr}}
+/* 手机端顶栏按钮对齐上游提醒按钮高度（34px），桌面端保持原尺寸 */
+      @media (max-width: 640px) {
+        .hg-topbar-actions .hg-btn,
+        .hg-brand-zone .hg-btn-return {
+          height: 34px;
+          min-height: 34px;
+          padding: 0 10px;
+          gap: 4px;
+          font-size: 12.5px;
+        }
+        .hg-topbar-actions .hg-btn.hg-btn-topbar-compact {
+          width: 34px;
+          min-width: 34px;
+          height: 34px;
+          min-height: 34px;
+          padding: 0;
+        }
+        .hg-topbar-actions .hg-btn svg,
+        .hg-brand-zone .hg-btn-return svg {
+          width: 14px;
+          height: 14px;
+        }
+        .hg-topbar-actions .hg-btn.hg-notif-bell-btn svg {
+          width: 18px;
+          height: 18px;
+        }
+      }

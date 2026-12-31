@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.23` / `plugin-iscsi-v1.0.23` |
-| 安装包 | `iscsi-1.0.23.mihub`（1,300,331 bytes）；包体 `package.zip` SHA-256 `2b255137cbb183ad512b3a970224aebecbd38f69075b9998bee9e8cba4be9624`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 当前版本 / Release | `1.0.24` / `plugin-iscsi-v1.0.24` |
+| 安装包 | `iscsi-1.0.24.mihub`（待构建，哈希待发布后回填；上一版包体 SHA-256 `2b255137cbb183ad512b3a970224aebecbd38f69075b9998bee9e8cba4be9624`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59103`、`port=19890`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；随包二进制出处与许可见仓库 `NOTICE.md` |
 
@@ -58,6 +58,7 @@
 - [ ] 1.0.22 按上游 `$y()` 实现多 realm 适配器注册（globalThis/window/rawWindow/proxyWindow）并补齐会话 meta（已发布，待实机验收）
 - [ ] 1.0.21 修复市场内联挂载 `Invalid base URL`：API_BASE 与图标 URL 归一化为绝对地址，适配器注册同时挂 globalThis/window（已发布，待实机验收）
 - [ ] 1.0.20 修复内联挂载 API 基址与图标路径、按上游条件显示返回按钮（已发布，待实机验收）
+- [x] 1.0.24 顶栏与通知中心对齐上游：修复顶栏多余闭合标签导致的布局错位；铃铛改为上游同款（18px / 1.75 线宽 / 双色填充），弹窗改为「通知中心」简洁样式并读取 Hub 原生通知接口（空态「暂无通知」、无关闭按钮）；电脑 APP 单独打开插件隐藏「返回插件市场」，从市场打开与手机端仍显示（实机双通道验证通过）
 - [ ] 1.0.19 第一行对齐上游：恢复内联挂载并注册 `XiaomiNasPluginUI` 适配器、补齐 `plugin-market-path`、内联样式移入插件壳、返回与提醒键按上游样式显示且可正常跳转（已发布，待实机验收）
 - [ ] 1.0.18 修复 PC 客户端「插件界面入口未注册」：移除 `plugin-inline-selector` 统一走 Hub iframe 挂载；返回按钮按上游条件（非桌面微应用 + 市场路径匹配）显示（已发布，待实机验收）
 - [ ] 1.0.17 顶栏对齐上游：图标左侧新增「返回插件市场」，右上角新增通知中心铃铛（原右上角按钮左移），手机端按钮高度收敛至 34px、图标等比缩小（已发布，待实机验收）

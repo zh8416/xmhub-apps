@@ -6366,3 +6366,66 @@ html {
     padding: 0 10px;
   }
 }
+
+/* === 插件自定义样式（内联挂载由 Hub link 加载） === */
+[hidden]{display:none!important}
+    .ub-card{background:var(--surface-glass-3);border:0.5px solid var(--border-hairline);border-radius:14px;padding:14px;margin-bottom:12px;min-width:0;overflow:hidden}
+    .ub-card-head{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;margin-bottom:10px}
+    .ub-card-title{font-size:14px;font-weight:700;color:var(--text-primary);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ub-spacer{flex:1 1 auto;min-width:8px}
+    .ub-row{display:flex;align-items:center;gap:10px;min-width:0;width:100%;padding:6px 0;border-bottom:0.5px solid var(--border-hairline)}
+    .ub-row:last-child{border-bottom:0}
+    .ub-row-k{flex:0 1 38%;min-width:0;color:var(--text-muted);font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ub-row-v{flex:1 1 62%;min-width:0;text-align:right;font-size:12px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ub-task-head{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap}
+    .ub-task-name{font-size:14px;font-weight:700;color:var(--text-primary);min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ub-task-line{display:flex;align-items:center;gap:6px;margin-top:8px;min-width:0;font-size:12px;color:var(--text-muted);flex-wrap:wrap}
+    .ub-tag{display:inline-block;font-size:11px;padding:2px 8px;border-radius:999px;background:var(--surface-recessed);color:var(--text-secondary);border:0.5px solid var(--border-hairline);white-space:nowrap}
+    .ub-path{display:inline-block;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;background:var(--surface-recessed);border-radius:8px;padding:3px 8px;font-size:12px;color:var(--text-primary)}
+    .ub-actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:10px}
+    .ub-progress{height:8px;border-radius:999px;background:var(--surface-recessed);overflow:hidden;margin-top:10px}
+    .ub-progress>div{height:100%;width:0;background:var(--accent-primary);border-radius:999px;transition:width .4s ease}
+    .ub-readonly-input{background:var(--surface-recessed);cursor:default}
+    .ub-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+    .ub-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+    .ub-field label{font-size:12px;color:var(--text-secondary)}
+    .ub-field .hg-input,.ub-field select{width:100%;min-width:0}
+    .ub-field-full{grid-column:1 / -1}
+    .ub-check{display:flex;align-items:center;gap:8px;font-size:12px;color:var(--text-primary);cursor:pointer}
+    .ub-check input{margin:0;cursor:pointer}
+    .ub-dir-item{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:9px;cursor:pointer;font-size:13px;color:var(--text-primary);min-width:0}
+    .ub-dir-item:hover{background:var(--surface-recessed)}
+    .ub-dir-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ub-modal-card{width:min(100%,640px);max-height:90vh;padding:16px;overflow:auto;background:var(--surface-glass-3);color:var(--text-primary)}
+    .ub-modal-card .hg-modal-header{padding:0 0 12px;margin-bottom:12px;border-bottom:1px solid var(--border-hairline)}
+    .ub-modal-card .hg-modal-title{margin:0;font-size:15px;font-weight:700;color:var(--text-primary)}
+    .ub-scroller{max-height:58vh;overflow:auto;min-width:0}
+    .ub-log-line{font-size:11px;color:var(--text-muted);white-space:pre-wrap;word-break:break-all;background:var(--surface-recessed);border-radius:8px;padding:8px;margin-top:8px;max-height:120px;overflow:auto}
+    @media (max-width:640px){.ub-form-grid{grid-template-columns:1fr}}
+/* 手机端顶栏按钮对齐上游提醒按钮高度（34px），桌面端保持原尺寸 */
+      @media (max-width: 640px) {
+        .hg-topbar-actions .hg-btn,
+        .hg-brand-zone .hg-btn-return {
+          height: 34px;
+          min-height: 34px;
+          padding: 0 10px;
+          gap: 4px;
+          font-size: 12.5px;
+        }
+        .hg-topbar-actions .hg-btn.hg-btn-topbar-compact {
+          width: 34px;
+          min-width: 34px;
+          height: 34px;
+          min-height: 34px;
+          padding: 0;
+        }
+        .hg-topbar-actions .hg-btn svg,
+        .hg-brand-zone .hg-btn-return svg {
+          width: 14px;
+          height: 14px;
+        }
+        .hg-topbar-actions .hg-btn.hg-notif-bell-btn svg {
+          width: 18px;
+          height: 18px;
+        }
+      }

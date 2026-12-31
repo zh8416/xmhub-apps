@@ -4,13 +4,54 @@
  */
 (function () {
 'use strict';
+  // 与上游 devicemanager.js 的 $y() 一致：遍历所有可能的 realm 注册适配器，
+  // 覆盖 PC 微应用沙箱下 globalThis / window / rawWindow / proxyWindow 不一致的情况。
+  const mountAdapter = {
+    mount(root, context) {
+      const ctx = context || {};
+      if (typeof window.__XMHUB_ACTIVE_STOP__ === 'function') {
+        try { window.__XMHUB_ACTIVE_STOP__(); } catch (_) {}
+        window.__XMHUB_ACTIVE_STOP__ = null;
+      }
+      const stop = runPlugin(root, ctx);
+      window.__XMHUB_ACTIVE_STOP__ = stop;
+      return stop;
+    }
+  };
+  const realms = [];
+  if (typeof globalThis !== 'undefined') realms.push(globalThis);
+  if (typeof window !== 'undefined') {
+    realms.push(window);
+    try {
+      if (window.rawWindow) realms.push(window.rawWindow);
+      if (window.proxyWindow) realms.push(window.proxyWindow);
+    } catch (_) {}
+  }
+  try {
+    if (globalThis.rawWindow) realms.push(globalThis.rawWindow);
+    if (globalThis.proxyWindow) realms.push(globalThis.proxyWindow);
+  } catch (_) {}
+  const seenRealms = new Set();
+  for (const realm of realms) {
+    if (!realm || seenRealms.has(realm)) continue;
+    seenRealms.add(realm);
+    try {
+      realm.XiaomiNasPluginUI = realm.XiaomiNasPluginUI || {};
+      realm.XiaomiNasPluginUI['iscsi'] = mountAdapter;
+    } catch (_) {}
+  }
+  if (!document.querySelector('#marketView') && !document.querySelector('#managedPluginView') &&
+      document.querySelector('meta[name="xmhub-ui-engine"]') &&
+      document.querySelector('[data-workbench-root]')) {
+    window.__XMHUB_ACTIVE_STOP__ = runPlugin(document, {});
+  }
+
 
 function runPlugin(mountRoot, ctx) {
 const doc = mountRoot || document;
 if (ctx && ctx.basePath) window.__XMHUB_BASE_PATH__ = ctx.basePath;
-const byId = id => doc.getElementById(id);
-const client = window.XiaomiPluginClient;
-const VERSION = '1.0.23';
+const byId = id => (typeof doc.getElementById === 'function' ? doc.getElementById(id) : doc.querySelector('#' + id));
+const VERSION = '1.0.24';
 const API_BASE = (() => {
   const raw = (ctx && ctx.basePath) || window.__MICRO_APP_PUBLIC_PATH__;
   if (raw) {
@@ -114,7 +155,9 @@ function initShellChrome() {
   const marketMeta = document.querySelector('meta[name="plugin-market-path"]');
   const marketPath = (ctx && ctx.marketPath) || (marketMeta && marketMeta.content || '').trim();
   const isDesktop = typeof detectChannel === 'function' && detectChannel() === 'desktop_micro_app';
-  const showReturn = /^\/(?:plugin\/u?\d+\/pluginhub\/)?$/.test(marketPath) && (!ctx || typeof ctx.onReturn === 'function');
+  const showReturn = isDesktop
+    ? (typeof ctx.onReturn === 'function')
+    : /^\/(?:plugin\/u?\d+\/pluginhub\/)?$/.test(marketPath);
   const goMarket = () => {
     if (ctx && typeof ctx.onReturn === 'function') {
       try { ctx.onReturn(); return; } catch (_) {}
@@ -138,44 +181,95 @@ function initShellChrome() {
   const list = byId('notifList');
   const count = byId('notifCount');
   const badge = byId('notifBadge');
-  const closeBtn = byId('notifClose');
   if (!bell || !pop || !list) return;
   const setOpen = open => {
     pop.hidden = !open;
     bell.setAttribute('aria-expanded', open ? 'true' : 'false');
   };
+  const NOTIF_STATUS = {
+    queued: { label: '排队中', pill: 'hg-pill-system', active: true, icon: '↻' },
+    running: { label: '进行中', pill: 'hg-pill-system', active: true, icon: '↻' },
+    succeeded: { label: '已完成', pill: 'hg-pill-ok', active: false, icon: '✓' },
+    failed: { label: '已失败', pill: 'hg-pill-danger', active: false, icon: '!' },
+    interrupted: { label: '重启中断', pill: 'hg-pill-warn', active: false, icon: '!' }
+  };
   const renderNotifs = items => {
     const arr = Array.isArray(items) ? items : [];
-    if (count) count.textContent = arr.length ? arr.length + ' 条' : '';
+    const activeCount = arr.filter(n => NOTIF_STATUS[n.status] && NOTIF_STATUS[n.status].active).length;
+    const hasError = arr.some(n => n.status === 'failed' || n.status === 'interrupted');
+    if (count) count.textContent = activeCount > 0 ? activeCount + ' 项进行中' : (arr.length ? arr.length + ' 条' : '');
     if (badge) {
       badge.textContent = arr.length > 99 ? '99+' : String(arr.length);
       badge.hidden = !arr.length;
+      badge.className = 'hg-notif-badge ' + (hasError ? 'is-danger' : 'is-primary');
     }
+    bell.classList.toggle('is-active', activeCount > 0);
+    bell.setAttribute('aria-label', arr.length ? '通知中心（' + arr.length + ' 条通知）' : '通知中心');
     if (!arr.length) {
-      list.innerHTML = '<div class="hg-notif-empty">暂无提醒</div>';
+      list.innerHTML = '<div class="hg-notif-empty" data-testid="hg-notification-empty">暂无通知</div>';
       return;
     }
     list.innerHTML = arr.slice(0, 30).map(n => {
-      const title = esc(n.title || n.summary || n.message || '通知');
-      const detail = esc(n.message || n.detail || n.body || '');
-      const rawTime = Number(n.createdAt || n.at || 0);
-      const when = rawTime ? esc(new Date(rawTime > 1e12 ? rawTime : rawTime * 1000).toLocaleString('zh-CN')) : '';
-      return '<div class="hg-state-panel hg-notif-item"><div class="hg-notif-item-meta-row"><strong>' + title + '</strong><span>' + when + '</span></div>' +
-        (detail ? '<div class="hg-field-hint">' + detail + '</div>' : '') + '</div>';
+      const st = NOTIF_STATUS[n.status] || { label: n.status || '', pill: 'hg-pill-neutral', active: false, icon: '•' };
+      const title = esc(n.title || '通知');
+      const owner = esc(n.ownerLabel || '');
+      const detail = esc(n.detail || n.error || n.stage || '');
+      return '<div class="hg-op-progress-card hg-notif-item is-' + esc(n.status || 'queued') + '" role="status" aria-live="polite">' +
+        '<div class="hg-op-progress-head"><div class="hg-op-progress-title-row">' +
+        '<span aria-hidden="true">' + st.icon + '</span><strong class="hg-op-progress-title">' + title + '</strong></div>' +
+        '<div class="hg-notif-item-badges">' + (owner ? '<span class="hg-notif-owner-chip">' + owner + '</span>' : '') +
+        '<span class="hg-dm-status-pill ' + st.pill + '">' + esc(st.label) + '</span></div></div>' +
+        (detail ? '<div class="hg-op-progress-meta">' + detail + '</div>' : '') + '</div>';
     }).join('');
+  };
+  const cleanPrefix = s => String(s || '').trim().replace(/^\/[A-Za-z]:(?=\/|$)/, '');
+  const validPrefix = s => s.startsWith('/') && !s.startsWith('//') && !s.includes('\\') &&
+    !s.split(/[?#]/)[0].split('/').includes('..') && !/^__[A-Z0-9_]+__$/.test(s);
+  const hubBasePrefix = (() => {
+    const mp = cleanPrefix(marketPath);
+    if (validPrefix(mp)) return mp.replace(/\/+$/, '') || '/';
+    const p = cleanPrefix(API_BASE);
+    const pathname = /^https?:/i.test(p) ? (() => { try { return new URL(p).pathname; } catch (_) { return ''; } })() : p;
+    const m = pathname.match(/^(\/plugin\/[^/]+)\//);
+    return m ? m[1] + '/pluginhub' : '';
+  })();
+  const prefixKey = hubBasePrefix.replace(/\/+$/, '') || '/';
+  const notifUrl = (hubBasePrefix && hubBasePrefix !== '/' ? hubBasePrefix.replace(/\/+$/, '') : '') + '/api/notifications';
+  const storedToken = name => {
+    try {
+      if (!window.sessionStorage) return '';
+      const direct = window.sessionStorage.getItem('hg_' + name + ':' + prefixKey);
+      if (direct && direct.trim() && !/^__[A-Z0-9_]+__$/.test(direct.trim())) return direct.trim();
+      for (let i = 0; i < window.sessionStorage.length; i++) {
+        const k = window.sessionStorage.key(i);
+        if (k && k.startsWith('hg_' + name + ':')) {
+          const v = (window.sessionStorage.getItem(k) || '').trim();
+          if (v && !/^__[A-Z0-9_]+__$/.test(v)) return v;
+        }
+      }
+    } catch (_) {}
+    return '';
+  };
+  const metaToken = name => {
+    const m = document.querySelector('meta[name="' + name + '-token"]');
+    const v = m && m.content ? m.content.trim() : '';
+    return v && !/^__[A-Z0-9_]+__$/.test(v) ? v : '';
   };
   const loadNotifs = async () => {
     try {
-      const res = await fetch('/api/notifications', { credentials: 'include', headers: { Accept: 'application/json' } });
+      const headers = { Accept: 'application/json' };
+      const sess = storedToken('session') || metaToken('session');
+      const csrf = storedToken('csrf') || metaToken('csrf');
+      if (sess) headers['X-Hub-Session'] = sess;
+      if (csrf) headers['X-CSRF-Token'] = csrf;
+      const res = await fetch(notifUrl, { credentials: 'same-origin', cache: 'no-store', headers });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
-      renderNotifs(data && data.notifications);
+      if (data && data.sessionToken) { try { window.sessionStorage.setItem('hg_session:' + prefixKey, data.sessionToken); } catch (_) {} }
+      if (data && data.csrfToken) { try { window.sessionStorage.setItem('hg_csrf:' + prefixKey, data.csrfToken); } catch (_) {} }
+      renderNotifs(data && data.ok ? data.notifications : []);
     } catch (_) {
-      if (count) count.textContent = '';
-      if (badge) badge.hidden = true;
-      list.innerHTML = '<div class="hg-notif-empty">当前入口无法读取通知中心，请返回插件市场查看提醒。<div class="hg-notif-link-row" style="justify-content:center;margin-top:10px"><button id="notifGoMarket" class="hg-btn hg-btn-glass hg-btn-sm" type="button">返回插件市场</button></div></div>';
-      const go = byId('notifGoMarket');
-      if (go) go.addEventListener('click', goMarket);
+      renderNotifs([]);
     }
   };
   bell.addEventListener('click', () => {
@@ -183,13 +277,16 @@ function initShellChrome() {
     setOpen(open);
     if (open) loadNotifs();
   });
-  if (closeBtn) closeBtn.addEventListener('click', () => setOpen(false));
-  doc.addEventListener('click', ev => {
-    if (!pop.hidden && !pop.contains(ev.target) && !bell.contains(ev.target)) setOpen(false);
-  });
-  doc.addEventListener('keydown', ev => {
+  const wrap = bell.closest('.hg-notif-wrap');
+  const ownerDoc = (wrap && wrap.ownerDocument) || doc;
+  ownerDoc.addEventListener('pointerdown', ev => {
+    if (pop.hidden) return;
+    const path = typeof ev.composedPath === 'function' ? ev.composedPath() : [];
+    if ((wrap && !path.includes(wrap) && !wrap.contains(ev.target)) || (!wrap && !pop.contains(ev.target) && !bell.contains(ev.target))) setOpen(false);
+  }, true);
+  ownerDoc.addEventListener('keydown', ev => {
     if (ev.key === 'Escape' && !pop.hidden) setOpen(false);
-  });
+  }, true);
 }
 
 function initShell() {
@@ -213,11 +310,16 @@ function initShell() {
 
 /* ---------- 通用工具（与上游图标、令牌一致） ---------- */
 
+const __timers = new Set();
+let __alive = true;
 function timer(callback, delay) {
-  return client ? client.setTimer(callback, delay) : setTimeout(callback, delay);
+  if (!__alive) return 0;
+  const h = window.setTimeout(() => { __timers.delete(h); if (__alive) callback(); }, delay);
+  __timers.add(h);
+  return h;
 }
 function clearTimer(handle) {
-  if (client) client.clearTimer(handle); else clearTimeout(handle);
+  if (handle) { window.clearTimeout(handle); __timers.delete(handle); }
 }
 function randomSuffix() {
   const bytes = new Uint8Array(4);
@@ -861,48 +963,14 @@ bindDirPicker();
 loadAll();
 
   return function unmountPlugin() {
+    __alive = false;
+    __timers.forEach(h => window.clearTimeout(h));
+    __timers.clear();
+    try { clearTimer(toastTimer); } catch (_) {}
+    try { if (typeof pollTimer !== 'undefined') clearTimer(pollTimer); } catch (_) {}
+    try { if (typeof previewPollTimer !== 'undefined') clearTimer(previewPollTimer); } catch (_) {}
     try { if (typeof stopPlugin === 'function') stopPlugin(); } catch (_) {}
   };
 }
 
-  const activeRoot = window.__XMHUB_ACTIVE_ROOT__;
-  if (activeRoot) {
-    window.__XMHUB_ACTIVE_START__ = runPlugin(activeRoot, window.__XMHUB_ACTIVE_CTX__ || {});
-    return;
-  }
-  // 与上游 devicemanager.js 的 $y() 一致：遍历所有可能的 realm 注册适配器，
-  // 覆盖 PC 微应用沙箱下 globalThis / window / rawWindow / proxyWindow 不一致的情况。
-  const mountAdapter = {
-    mount(root, context) {
-      const ctx = context || {};
-      window.__XMHUB_ACTIVE_ROOT__ = root;
-      window.__XMHUB_ACTIVE_CTX__ = ctx;
-      return runPlugin(root, ctx);
-    }
-  };
-  const realms = [];
-  if (typeof globalThis !== 'undefined') realms.push(globalThis);
-  if (typeof window !== 'undefined') {
-    realms.push(window);
-    try {
-      if (window.rawWindow) realms.push(window.rawWindow);
-      if (window.proxyWindow) realms.push(window.proxyWindow);
-    } catch (_) {}
-  }
-  try {
-    if (globalThis.rawWindow) realms.push(globalThis.rawWindow);
-    if (globalThis.proxyWindow) realms.push(globalThis.proxyWindow);
-  } catch (_) {}
-  const seenRealms = new Set();
-  for (const realm of realms) {
-    if (!realm || seenRealms.has(realm)) continue;
-    seenRealms.add(realm);
-    try {
-      realm.XiaomiNasPluginUI = realm.XiaomiNasPluginUI || {};
-      realm.XiaomiNasPluginUI['iscsi'] = mountAdapter;
-    } catch (_) {}
-  }
-  if (document.querySelector('[data-workbench-root]')) {
-    runPlugin(document, {});
-  }
 })();

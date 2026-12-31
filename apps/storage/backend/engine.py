@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.4.13'
+VERSION = '0.4.14'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'

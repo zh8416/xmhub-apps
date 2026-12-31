@@ -6366,3 +6366,50 @@ html {
     padding: 0 10px;
   }
 }
+
+/* === 插件自定义样式（内联挂载由 Hub link 加载） === */
+[hidden]{display:none!important}
+    .hg-plugin-info-list,.hg-plugin-info-row{min-width:0;max-width:100%}
+    .hg-plugin-info-row>span:last-child{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ev-alert-row{display:flex;align-items:flex-start;gap:10px;min-width:0;max-width:100%;padding:10px 12px;border-radius:10px;background:var(--surface-recessed);border:1px solid var(--border-hairline);cursor:pointer}
+    .ev-alert-row:hover{border-color:var(--border-control)}
+    .ev-alert-main{flex:1;min-width:0}
+    .ev-alert-title{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+    .ev-alert-cat{font-weight:600;font-size:13px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+    .ev-alert-summary{font-size:12px;color:var(--text-muted);margin-top:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ev-alert-meta{font-size:11px;color:var(--text-muted);flex-shrink:0;text-align:right;white-space:nowrap}
+    .ev-chip{display:inline-block;padding:2px 8px;border-radius:999px;font-size:11px;background:var(--surface-recessed);border:1px solid var(--border-hairline);color:var(--text-muted);white-space:nowrap;max-width:100%;overflow:hidden;text-overflow:ellipsis}
+    .ev-channel-row{display:flex;align-items:center;gap:10px;min-width:0;max-width:100%;padding:10px 12px;border-radius:10px;background:var(--surface-recessed);border:1px solid var(--border-hairline);flex-wrap:wrap}
+    .ev-channel-main{flex:1;min-width:140px}
+    .ev-channel-name{font-weight:600;font-size:13px;color:var(--text-primary);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ev-channel-sub{font-size:11px;color:var(--text-muted);margin-top:3px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .ev-actions{display:flex;gap:6px;flex-shrink:0;flex-wrap:wrap}
+    .ev-modal-card{width:min(100%,560px);padding:16px;overflow:auto;background:var(--surface-glass-3);color:var(--text-primary)}
+    .ev-pre{white-space:pre-wrap;word-break:break-all;overflow-wrap:anywhere;max-height:34vh;overflow:auto;font-size:12px;line-height:1.6;padding:10px 12px;border-radius:10px;background:var(--surface-recessed);border:1px solid var(--border-hairline);margin:8px 0}
+/* 手机端顶栏按钮对齐上游提醒按钮高度（34px），桌面端保持原尺寸 */
+      @media (max-width: 640px) {
+        .hg-topbar-actions .hg-btn,
+        .hg-brand-zone .hg-btn-return {
+          height: 34px;
+          min-height: 34px;
+          padding: 0 10px;
+          gap: 4px;
+          font-size: 12.5px;
+        }
+        .hg-topbar-actions .hg-btn.hg-btn-topbar-compact {
+          width: 34px;
+          min-width: 34px;
+          height: 34px;
+          min-height: 34px;
+          padding: 0;
+        }
+        .hg-topbar-actions .hg-btn svg,
+        .hg-brand-zone .hg-btn-return svg {
+          width: 14px;
+          height: 14px;
+        }
+        .hg-topbar-actions .hg-btn.hg-notif-bell-btn svg {
+          width: 18px;
+          height: 18px;
+        }
+      }

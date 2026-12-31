@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.17` / `plugin-usbbackup-v1.0.17` |
-| 安装包 | `usbbackup-1.0.17.mihub`（231,856 bytes）；包体 `package.zip` SHA-256 `20cab37252259002278c9e1f8913ced44b51b6bf6d0344c560f9a0b145618eba`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 当前版本 / Release | `1.0.18` / `plugin-usbbackup-v1.0.18` |
+| 安装包 | `usbbackup-1.0.18.mihub`（待构建，哈希待发布后回填；上一版包体 SHA-256 `20cab37252259002278c9e1f8913ced44b51b6bf6d0344c560f9a0b145618eba`） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59107`、`port=19897`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
@@ -70,6 +70,7 @@
 - [x] 版本目录时间校正：`rsync -a` 会同步源目录 mtime 导致版本目录显示时间与备份时间不符；1.0.7 在备份成功后将版本根目录 mtime 校正为实际备份时间（内部文件保留原始时间），轮换与基准选择改为按目录名时间戳排序；已有三个版本目录按名校正为 13:00:00 / 15:21:39 / 15:36:53
 - [x] 实时进度与统计实测：300 MB 探针捕获 0% → 23% → 53% 递增进度、已传输字节数及 37.45 / 56.73 MB/s 实时速度；审计与运行记录准确显示 `314572800 bytes / 300.0 MB`（修复 `--human-readable` 导致统计为 `0 B` 的问题）
 - [x] 路径安全边界、方向推断、rsync 参数构造、进度解析、Smart Recycle 轮换与任务增删改的本地离线单测通过
+- [x] 1.0.18 顶栏与通知中心对齐上游：修复顶栏多余闭合标签导致的布局错位；铃铛改为上游同款（18px / 1.75 线宽 / 双色填充），弹窗改为「通知中心」简洁样式并读取 Hub 原生通知接口（空态「暂无通知」、无关闭按钮）；电脑 APP 单独打开插件隐藏「返回插件市场」，从市场打开与手机端仍显示（实机双通道验证通过）
 - [ ] 1.0.16 按上游 `$y()` 实现多 realm 适配器注册（globalThis/window/rawWindow/proxyWindow）并补齐会话 meta（已发布，待实机验收）
 - [ ] 1.0.15 修复市场内联挂载 `Invalid base URL`：API_BASE 与图标 URL 归一化为绝对地址，适配器注册同时挂 globalThis/window（已发布，待实机验收）
 - [ ] 1.0.14 修复内联挂载 API 基址与图标路径、按上游条件显示返回按钮（已发布，待实机验收）
