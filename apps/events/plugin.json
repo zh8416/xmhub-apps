@@ -1,11 +1,11 @@
 {
   "id": "events",
   "name": "事件通知中心(测试)",
-  "summary": "聚合系统日志、任务、硬盘健康与网络告警，中文归纳事件种类，支持静默规则与 PushPlus 等多通知渠道。",
+  "summary": "日志归集与分级提醒：把用户看得懂的固件日志和插件日志整理为中文消息，支持按告警分类配置提醒开关与多渠道自动推送。",
   "category": "monitoring",
   "pluginId": 59106,
   "port": 19895,
-  "version": "0.2.14",
+  "version": "0.4.1",
   "author": "zh8416",
   "source": "https://github.com/zh8416/xmhub-apps",
   "license": "GPL-3.0-or-later",

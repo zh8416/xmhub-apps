@@ -163,6 +163,18 @@ function initShellChrome() {
   const count = byId('notifCount');
   const badge = byId('notifBadge');
   if (!bell || !pop || !list) return;
+  const notifHead = pop.querySelector('.hg-notif-popover-head');
+  let clearFinishedBtn = byId('notifClearFinished');
+  if (!clearFinishedBtn && notifHead) {
+    clearFinishedBtn = (pop.ownerDocument || document).createElement('button');
+    clearFinishedBtn.id = 'notifClearFinished';
+    clearFinishedBtn.type = 'button';
+    clearFinishedBtn.className = 'hg-btn hg-btn-glass hg-btn-sm hg-notification-clear-all-btn';
+    clearFinishedBtn.setAttribute('data-testid', 'hg-notification-clear-all-btn');
+    clearFinishedBtn.textContent = '清空已结束';
+    clearFinishedBtn.hidden = true;
+    notifHead.appendChild(clearFinishedBtn);
+  }
   const setOpen = open => {
     pop.hidden = !open;
     bell.setAttribute('aria-expanded', open ? 'true' : 'false');
@@ -174,15 +186,22 @@ function initShellChrome() {
     failed: { label: '已失败', pill: 'hg-pill-danger', active: false, icon: '!' },
     interrupted: { label: '重启中断', pill: 'hg-pill-warn', active: false, icon: '!' }
   };
+  let notifBusy = false;
+  let lastNotifs = [];
   const renderNotifs = items => {
     const arr = Array.isArray(items) ? items : [];
     const activeCount = arr.filter(n => NOTIF_STATUS[n.status] && NOTIF_STATUS[n.status].active).length;
+    const finishedCount = arr.filter(n => !(NOTIF_STATUS[n.status] && NOTIF_STATUS[n.status].active)).length;
     const hasError = arr.some(n => n.status === 'failed' || n.status === 'interrupted');
     if (count) count.textContent = activeCount > 0 ? activeCount + ' 项进行中' : (arr.length ? arr.length + ' 条' : '');
     if (badge) {
       badge.textContent = arr.length > 99 ? '99+' : String(arr.length);
       badge.hidden = !arr.length;
       badge.className = 'hg-notif-badge ' + (hasError ? 'is-danger' : 'is-primary');
+    }
+    if (clearFinishedBtn) {
+      clearFinishedBtn.hidden = finishedCount === 0;
+      clearFinishedBtn.disabled = notifBusy;
     }
     bell.classList.toggle('is-active', activeCount > 0);
     bell.setAttribute('aria-label', arr.length ? '通知中心（' + arr.length + ' 条通知）' : '通知中心');
@@ -195,12 +214,19 @@ function initShellChrome() {
       const title = esc(n.title || '通知');
       const owner = esc(n.ownerLabel || '');
       const detail = esc(n.detail || n.error || n.stage || '');
-      return '<div class="hg-op-progress-card hg-notif-item is-' + esc(n.status || 'queued') + '" role="status" aria-live="polite">' +
+      const finished = !st.active;
+      const clearBtn = finished && n.id
+        ? '<div class="hg-notif-item-actions"><button type="button" class="hg-btn hg-btn-glass hg-btn-sm" data-notif-dismiss="' + esc(n.id) + '" data-testid="hg-notification-clear-btn-' + esc(n.id) + '"' + (notifBusy ? ' disabled' : '') + '>清除</button></div>'
+        : '';
+      const meta = finished
+        ? '<div class="hg-notif-item-meta-row"><div class="hg-op-progress-meta">' + detail + '</div>' + clearBtn + '</div>'
+        : (detail ? '<div class="hg-op-progress-meta">' + detail + '</div>' : '');
+      return '<div class="hg-op-progress-card hg-notif-item is-' + esc(n.status || 'queued') + '" data-notif-id="' + esc(n.id || '') + '" role="status" aria-live="polite">' +
         '<div class="hg-op-progress-head"><div class="hg-op-progress-title-row">' +
         '<span aria-hidden="true">' + st.icon + '</span><strong class="hg-op-progress-title">' + title + '</strong></div>' +
         '<div class="hg-notif-item-badges">' + (owner ? '<span class="hg-notif-owner-chip">' + owner + '</span>' : '') +
         '<span class="hg-dm-status-pill ' + st.pill + '">' + esc(st.label) + '</span></div></div>' +
-        (detail ? '<div class="hg-op-progress-meta">' + detail + '</div>' : '') + '</div>';
+        meta + '</div>';
     }).join('');
   };
   const cleanPrefix = s => String(s || '').trim().replace(/^\/[A-Za-z]:(?=\/|$)/, '');
@@ -236,27 +262,67 @@ function initShellChrome() {
     const v = m && m.content ? m.content.trim() : '';
     return v && !/^__[A-Z0-9_]+__$/.test(v) ? v : '';
   };
+  const notifHeaders = () => {
+    const headers = { Accept: 'application/json', 'Content-Type': 'application/json' };
+    const sess = storedToken('session') || metaToken('session');
+    const csrf = storedToken('csrf') || metaToken('csrf');
+    if (sess) headers['X-Hub-Session'] = sess;
+    if (csrf) headers['X-CSRF-Token'] = csrf;
+    return headers;
+  };
   const loadNotifs = async () => {
     try {
-      const headers = { Accept: 'application/json' };
-      const sess = storedToken('session') || metaToken('session');
-      const csrf = storedToken('csrf') || metaToken('csrf');
-      if (sess) headers['X-Hub-Session'] = sess;
-      if (csrf) headers['X-CSRF-Token'] = csrf;
-      const res = await fetch(notifUrl, { credentials: 'same-origin', cache: 'no-store', headers });
+      const res = await fetch(notifUrl, { credentials: 'same-origin', cache: 'no-store', headers: notifHeaders() });
       if (!res.ok) throw new Error('HTTP ' + res.status);
       const data = await res.json();
       if (data && data.sessionToken) { try { window.sessionStorage.setItem('hg_session:' + prefixKey, data.sessionToken); } catch (_) {} }
       if (data && data.csrfToken) { try { window.sessionStorage.setItem('hg_csrf:' + prefixKey, data.csrfToken); } catch (_) {} }
-      renderNotifs(data && data.ok ? data.notifications : []);
+      lastNotifs = data && data.ok && Array.isArray(data.notifications) ? data.notifications : [];
+      renderNotifs(lastNotifs);
     } catch (_) {
+      lastNotifs = [];
       renderNotifs([]);
+    }
+  };
+  const dismissNotifs = async payload => {
+    if (notifBusy) return;
+    notifBusy = true;
+    renderNotifs(lastNotifs);
+    try {
+      const res = await fetch(notifUrl + '/dismiss', {
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: notifHeaders(), body: JSON.stringify(payload || {}),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (data && data.csrfToken) { try { window.sessionStorage.setItem('hg_csrf:' + prefixKey, data.csrfToken); } catch (_) {} }
+      if (!res.ok || !data || !data.ok) throw new Error((data && data.error) || ('HTTP ' + res.status));
+      if (Array.isArray(data.notifications)) {
+        lastNotifs = data.notifications;
+        renderNotifs(lastNotifs);
+      } else {
+        await loadNotifs();
+      }
+    } catch (exc) {
+      try { notify((exc && exc.message) || '清除通知失败', true); } catch (_) {}
+      await loadNotifs();
+    } finally {
+      notifBusy = false;
+      renderNotifs(lastNotifs);
     }
   };
   bell.addEventListener('click', () => {
     const open = pop.hidden;
     setOpen(open);
     if (open) loadNotifs();
+  });
+  if (clearFinishedBtn) {
+    clearFinishedBtn.addEventListener('click', () => dismissNotifs({ clearFinished: true }));
+  }
+  pop.addEventListener('click', ev => {
+    const btn = ev.target && ev.target.closest ? ev.target.closest('[data-notif-dismiss]') : null;
+    if (!btn) return;
+    const nid = btn.getAttribute('data-notif-dismiss');
+    if (nid) dismissNotifs({ id: nid });
   });
   const wrap = bell.closest('.hg-notif-wrap');
   const ownerDoc = (wrap && wrap.ownerDocument) || doc;
@@ -975,7 +1041,7 @@ function bind() {
     }
     const id = el.id;
     if (id === 'refresh') { await refresh(); return; }
-    if (id === 'btnNewTask' || id === 'btnNewTask2') { openTaskModal(''); return; }
+    if (id === 'btnNewTask2') { openTaskModal(''); return; }
     if (id === 'btnSaveTask') { await saveTask(); return; }
     if (id === 'btnTestRemote') { await testRemote(); return; }
     if (id === 'btnPickCurrent') { pickCurrentDir(); return; }

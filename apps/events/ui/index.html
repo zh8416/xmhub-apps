@@ -31,9 +31,9 @@
               <h1 class="hg-brand-title">事件通知中心(测试)</h1>
             </div>
             <div class="hg-topbar-actions">
-              <button id="refresh" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-label="刷新事件">
+              <button id="refresh" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-label="刷新">
                 <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
-                <span>立即刷新</span>
+                <span>刷新</span>
               </button>
             
               <div class="hg-topbar-menu-wrap hg-notif-wrap">
@@ -59,9 +59,9 @@
           <div class="hg-wb-toolbar">
             <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="事件通知中心功能页签">
               <button type="button" class="hg-segmented-btn is-active" data-page="overview" role="tab" aria-current="page">概览</button>
-              <button type="button" class="hg-segmented-btn" data-page="events" role="tab">事件</button>
-              <button type="button" class="hg-segmented-btn" data-page="tasks" role="tab">任务</button>
-              <button type="button" class="hg-segmented-btn" data-page="smart" role="tab">硬盘</button>
+              <button type="button" class="hg-segmented-btn" data-page="messages" role="tab">消息提醒</button>
+              <button type="button" class="hg-segmented-btn" data-page="system" role="tab">系统日志</button>
+              <button type="button" class="hg-segmented-btn" data-page="alertrules" role="tab">提醒设置</button>
               <button type="button" class="hg-segmented-btn" data-page="rules" role="tab">规则与静默</button>
               <button type="button" class="hg-segmented-btn" data-page="channels" role="tab">通知渠道</button>
               <button type="button" class="hg-segmented-btn" data-page="about" role="tab">说明</button>
@@ -75,8 +75,7 @@
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
                 <div class="hg-dm-panel-title-wrap">
-                  <h2 class="hg-dm-panel-title">告警概览</h2>
-                  <p class="hg-plugin-kicker">聚合系统日志、消息事件、任务记录与硬盘健康，并转为中文分类</p>
+                  <h2 class="hg-dm-panel-title">消息概览</h2>
                 </div>
                 <span id="ovPill" class="hg-dm-status-pill hg-pill-neutral">读取中</span>
               </div>
@@ -84,22 +83,22 @@
             </section>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">事件种类归纳</h2><p class="hg-plugin-kicker">按中文分类统计活跃告警，点击条目可筛选对应事件</p></div>
+                <div><h2 class="hg-dm-panel-title">消息分类</h2></div>
               </div>
               <div id="ovCategories" class="hg-plugin-info-list"></div>
             </section>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">活跃告警</h2><p class="hg-plugin-kicker">按中文分类归纳后的最新条目，点击查看原始日志</p></div>
+                <div><h2 class="hg-dm-panel-title">最近消息</h2></div>
               </div>
               <div id="ovAlerts" class="hg-plugin-info-list"></div>
             </section>
           </section>
 
-          <section id="page-events" class="hg-workbench-stack page" role="tabpanel" hidden>
+          <section id="page-messages" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">事件列表</h2><p class="hg-plugin-kicker">相同模板自动合并计数，中文分类归纳，点击条目查看完整原始日志</p></div>
+                <div><h2 class="hg-dm-panel-title">消息提醒</h2></div>
               </div>
               <div class="hg-wb-toolbar">
                 <select id="filterLevel" class="hg-input" style="max-width:140px">
@@ -110,12 +109,13 @@
                 </select>
                 <select id="filterSource" class="hg-input" style="max-width:140px">
                   <option value="">全部来源</option>
-                  <option value="system-log">系统日志</option>
+                  <option value="system-log">系统事件</option>
+                  <option value="plugin-log">插件日志</option>
                   <option value="smart">硬盘健康</option>
                   <option value="msgcenter">消息中心</option>
-                  <option value="task">任务记录</option>
+                  <option value="task">文件任务</option>
                 </select>
-                <select id="filterCategory" class="hg-input" style="max-width:180px">
+                <select id="filterCategory" class="hg-input" style="max-width:200px">
                   <option value="">全部分类</option>
                 </select>
                 <input id="filterQuery" class="hg-input" type="search" placeholder="搜索分类、标签或内容" style="max-width:200px" />
@@ -125,33 +125,53 @@
             </section>
           </section>
 
-          <section id="page-tasks" class="hg-workbench-stack page" role="tabpanel" hidden>
+          <section id="page-system" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">最近任务</h2><p class="hg-plugin-kicker">只读展示任务中心历史记录</p></div>
+                <div><h2 class="hg-dm-panel-title">系统日志</h2></div>
               </div>
-              <div id="taskList" class="hg-plugin-info-list"></div>
+              <div class="hg-wb-toolbar">
+                <select id="sysLevel" class="hg-input" style="max-width:140px">
+                  <option value="">全部级别</option>
+                  <option value="WARNING">警告及以上</option>
+                  <option value="ERROR">错误及以上</option>
+                  <option value="CRIT">严重及以上</option>
+                </select>
+                <select id="sysCategory" class="hg-input" style="max-width:200px">
+                  <option value="">全部分类</option>
+                </select>
+                <input id="sysQuery" class="hg-input" type="search" placeholder="搜索标签、分类或日志内容" style="max-width:220px" />
+                <button id="btnSysFilter" class="hg-btn hg-btn-glass hg-btn-sm" type="button">筛选</button>
+              </div>
+              <div id="systemList" class="hg-plugin-info-list"></div>
             </section>
           </section>
 
-          <section id="page-smart" class="hg-workbench-stack page" role="tabpanel" hidden>
+          <section id="page-alertrules" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">硬盘健康</h2><p class="hg-plugin-kicker">来自系统 SMART 历史库的最新记录</p></div>
+                <div><h2 class="hg-dm-panel-title">告警提醒设置</h2></div>
               </div>
-              <div id="smartList" class="hg-plugin-info-list"></div>
+              <div class="hg-dm-panel-body">
+                <p id="alertRuleHint" class="hg-field-hint">尚未配置通知渠道，请先到「通知渠道」添加并启用渠道。</p>
+                <div id="alertRuleList" class="hg-plugin-info-list" style="margin-top:12px"></div>
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint">首次保存仅建立基线，不补发历史告警。</span>
+                  <button id="btnSaveAlertRules" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存提醒设置</button>
+                </div>
+              </div>
             </section>
           </section>
 
           <section id="page-rules" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">聚合与静默规则</h2><p class="hg-plugin-kicker">只影响本插件的告警展示与标记，不修改系统设置</p></div>
+                <div><h2 class="hg-dm-panel-title">聚合与静默规则</h2></div>
               </div>
               <div class="hg-dm-panel-body">
                 <div class="hg-field-grid">
                   <div>
-                    <label class="hg-field-label" for="cfgMinLevel">最低记录级别</label>
+                    <label class="hg-field-label" for="cfgMinLevel">系统日志最低级别</label>
                     <select id="cfgMinLevel" class="hg-input">
                       <option value="INFO">全部（含信息）</option>
                       <option value="WARNING">警告及以上</option>
@@ -183,7 +203,7 @@
                   <textarea id="cfgMutedTags" class="hg-input" rows="3" placeholder="每行一个标签"></textarea>
                 </div>
                 <div class="hg-wb-toolbar" style="margin-top:14px">
-                  <span class="hg-field-hint">静默仅降低本页告警提醒，原始日志不受影响。</span>
+                  <span class="hg-field-hint">系统日志级别仅影响「系统日志」页签；静默只影响提醒标记。</span>
                   <button id="btnSaveRules" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存规则</button>
                 </div>
               </div>
@@ -193,13 +213,13 @@
           <section id="page-channels" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">通知渠道列表</h2><p class="hg-plugin-kicker">支持 PushPlus 推送加与通用 Webhook，新增渠道类型只需扩展一行配置</p></div>
+                <div><h2 class="hg-dm-panel-title">通知渠道列表</h2></div>
               </div>
               <div id="channelList" class="hg-plugin-info-list"></div>
             </section>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 id="channelFormTitle" class="hg-dm-panel-title">新增通知渠道</h2><p class="hg-plugin-kicker">渠道默认关闭，保存后需启用并点击测试发送才会发出消息</p></div>
+                <div><h2 id="channelFormTitle" class="hg-dm-panel-title">新增通知渠道</h2><p class="hg-plugin-kicker">保存后需启用并点击「测试发送」验证。</p></div>
               </div>
               <div class="hg-dm-panel-body">
                 <div class="hg-field-grid">
@@ -251,7 +271,7 @@
                   <input id="chUrl" class="hg-input" type="url" placeholder="https://..." />
                 </div>
                 <div class="hg-wb-toolbar" style="margin-top:14px">
-                  <span class="hg-field-hint">Token 以脱敏形式展示，编辑时留空或保持掩码即沿用原值。</span>
+                  <span class="hg-field-hint">编辑时留空或保持掩码即沿用原值。</span>
                   <button id="btnCancelChannel" class="hg-btn hg-btn-glass hg-btn-sm" type="button" hidden>取消编辑</button>
                   <button id="btnSaveChannel" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存渠道</button>
                 </div>
@@ -262,12 +282,14 @@
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于事件通知中心(测试)</h2><p class="hg-plugin-kicker">插件版本 0.2.14 · 中文归类与多渠道版</p></div>
+                <div><h2 class="hg-dm-panel-title">关于事件通知中心(测试)</h2><p class="hg-plugin-kicker">插件版本 0.4.1 · 日志归集与分级提醒版</p></div>
               </div>
               <div class="hg-dm-panel-body">
-                <p><strong>数据来源</strong>：系统运行日志 <code>/log/messages.log</code>、消息中心事件库、任务中心历史、SMART 硬盘健康记录与网络状态接口，全部以只读方式访问。</p>
-                <p><strong>中文归纳</strong>：按标签与消息模板归为「米家互联」「网络连通」「系统服务」「网页接口」「远程登录」「硬盘健康」等中文类别，并给出简短中文摘要；固件误以 ERR 级别打印的成功日志已自动降级，点击任意条目可查看完整原始日志。</p>
-                <p><strong>边界</strong>：不会写入官方数据库或系统日志，不会自动删除任何记录，不会修改固件通知设置；通知渠道默认全部关闭，只在你主动启用并点击「测试发送」时发出一条测试消息，不做后台自动推送。</p>
+                <p><strong>数据来源</strong>：系统运行日志 <code>/log/messages.log</code>、消息中心事件库、任务中心历史、SMART 硬盘健康记录，以及插件日志（本仓库存储 / 多版本备份 / USB 备份 / iSCSI 插件的操作与引擎日志，和插件市场为其他插件生成的运行日志），全部以只读方式访问。</p>
+                <p><strong>消息提醒</strong>：只把用户看得懂的日志（系统启动重启、SSH 登录、硬盘休眠唤醒与增减、存储池挂载、USB 挂载、网络连接、固件检查、阵列变化、插件安装更新、备份与回收站操作等）整理为中文消息；固件内部运行日志统一降级到「系统日志」页签，按模板合并计数，不计入消息提醒或告警。</p>
+                <p><strong>页面与规则</strong>：「消息提醒」中相同消息自动合并计数，点击条目可查看完整原始日志；「系统日志」仅供排查问题，相同模板已合并计数。「系统日志最低级别」只影响「系统日志」页签降噪，消息提醒按用户可读白名单采集；静默仅降低消息提醒中的告警，原始日志不受影响。</p>
+                <p><strong>通知渠道与提醒</strong>：支持 PushPlus 推送加与通用 Webhook。渠道默认关闭，保存后需启用并点击「测试发送」验证；Token 以脱敏形式展示，编辑时留空或保持掩码即沿用原值。「提醒设置」按告警分类开启提醒并选择通知渠道（可多选），仅对之后新出现的活跃告警（警告及以上）自动推送；首次保存只建立告警基线，不会补发历史告警，未启用的渠道不会推送。</p>
+                <p><strong>边界</strong>：不会写入官方数据库、插件日志或系统日志，不会自动删除任何记录，不会修改固件通知设置；通知渠道默认全部关闭；在「提醒设置」中按告警分类开启提醒并勾选渠道后，后台每分钟检查一次，只对之后新出现的活跃告警（警告及以上）自动推送，首次启用仅建立基线、不补发历史告警；也可在「通知渠道」点击「测试发送」单独验证渠道。</p>
               </div>
             </section>
           </section>
@@ -295,6 +317,6 @@
       </div>
     </div>
     </div>
-  <script src="app.js?v=0.2.14" defer></script>
+  <script src="app.js?v=0.4.1" defer></script>
 </body>
 </html>

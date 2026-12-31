@@ -8,6 +8,7 @@ from __future__ import annotations
 import json
 import re
 import threading
+import time
 
 import engine
 
@@ -18,6 +19,16 @@ _started = False
 _start_lock = threading.Lock()
 
 
+def _notify_loop():
+    time.sleep(8)
+    while True:
+        try:
+            engine.dispatch_alerts()
+        except Exception as exc:
+            engine.log('alert dispatch failed: %s' % exc)
+        time.sleep(60)
+
+
 def _start(owner):
     global _started
     with _start_lock:
@@ -26,6 +37,7 @@ def _start(owner):
         engine.STATE.mkdir(parents=True, exist_ok=True)
         engine.log('events plugin started for %s' % owner)
         _started = True
+        threading.Thread(target=_notify_loop, name='events-alert-dispatch', daemon=True).start()
 
 
 def _respond(start, status, payload):
@@ -59,7 +71,8 @@ def _dispatch(action, data):
                 'sources': {'log': engine.LOG_FILE.is_file(),
                             'smart': engine.SMART_DB.is_file(),
                             'task': engine.TASK_DB.is_file(),
-                            'msgcenter': engine.EVENT_DB.is_file()}}
+                            'msgcenter': engine.EVENT_DB.is_file(),
+                            'plugin': engine.HUB_LOG_DIR.is_dir() or engine.PLUGIN_STATE_ROOT.is_dir()}}
     if action == 'config':
         return {'ok': True, 'config': engine.read_config()}
     if action == 'set_config':
@@ -68,20 +81,27 @@ def _dispatch(action, data):
         return engine.scan(bool(data.get('force')))
     if action == 'events':
         snapshot = engine.scan(False)
-        items = engine.filter_events(snapshot.get('events', []),
+        scope = str(data.get('scope') or 'user')
+        if scope == 'system':
+            pool = snapshot.get('systemLogs', [])
+        else:
+            pool = snapshot.get('events', [])
+        items = engine.filter_events(pool,
                                      level=str(data.get('level') or ''),
                                      source=str(data.get('source') or ''),
                                      query=str(data.get('q') or ''),
                                      category_name=str(data.get('category') or ''),
                                      limit=int(data.get('limit') or 100))
-        return {'ok': True, 'events': items, 'total': len(items),
-                'categories': engine.categories(snapshot.get('events', []))}
+        return {'ok': True, 'scope': scope, 'events': items, 'total': len(items),
+                'categories': engine.categories(pool)}
     if action == 'channels':
         return {'ok': True, 'channels': engine.public_config()['channels']}
     if action == 'test_channel':
         return engine.test_channel(str(data.get('id') or ''))
     if action == 'test_webhook':
         return engine.test_channel(str(data.get('id') or ''))
+    if action == 'dispatch_alerts':
+        return engine.dispatch_alerts()
     raise KeyError('未知操作')
 
 
