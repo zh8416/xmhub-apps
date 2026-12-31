@@ -12,8 +12,8 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.24` / `plugin-iscsi-v1.0.24` |
-| 安装包 | `iscsi-1.0.24.mihub`（1,302,467 bytes）；包体 `package.zip` SHA-256 `8ba56dff0bfbbbda8507bf402905df94b4157b007abee51011195fbd644b9a53`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 当前版本 / Release | `1.0.26` / `plugin-iscsi-v1.0.26` |
+| 安装包 | `iscsi-1.0.26.mihub`（1,303,449 bytes）；包体 `package.zip` SHA-256 `45446cc70f0ec6ba75928187529160f398f4dfb96869b3af197500ebf0647e30`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59103`、`port=19890`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；随包二进制出处与许可见仓库 `NOTICE.md` |
 
@@ -55,8 +55,8 @@
 - [x] 服务监听 3260、开机自启；卸载后状态与 LUN 数据保留
 - [x] Windows 11「iSCSI 发起程序」快速连接 / 发现目标 / 收藏的目标实测：目标正常发现并处于「已连接」状态（见下图）
 - [x] 多应用仓库统一源下的在线升级（从旧签名源迁移时先备份、卸载重装并恢复桌面投影）
-- [ ] 1.0.26 功能页小字精简：删除说明性副标题，保留精简后的操作提醒，停用/性能/断开说明并入说明页（已部署实机，待用户验收）
-- [ ] 1.0.25 顶栏刷新按钮统一为图标 +「刷新」；通知中心增加「清空已结束」与单条「清除」（已部署实机，待用户验收）
+- [x] 1.0.26 功能页小字精简：删除说明性副标题，保留精简后的操作提醒，停用/性能/断开说明并入说明页（已部署实机，待用户验收）
+- [x] 1.0.25 顶栏刷新按钮统一为图标 +「刷新」；通知中心增加「清空已结束」与单条「清除」（已部署实机，待用户验收）
 - [ ] 1.0.22 按上游 `$y()` 实现多 realm 适配器注册（globalThis/window/rawWindow/proxyWindow）并补齐会话 meta（已发布，待实机验收）
 - [ ] 1.0.21 修复市场内联挂载 `Invalid base URL`：API_BASE 与图标 URL 归一化为绝对地址，适配器注册同时挂 globalThis/window（已发布，待实机验收）
 - [ ] 1.0.20 修复内联挂载 API 基址与图标路径、按上游条件显示返回按钮（已发布，待实机验收）
