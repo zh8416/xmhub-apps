@@ -185,6 +185,8 @@ def _dispatch(action, owner, data):
                                      data.get('custom') or '')
     if action == 'scan':
         return engine.scan(owner, bool(data.get('force')))
+    if action == 'ignore_group':
+        return engine.ignore_group(owner, str(data.get('groupId') or ''))
     if action == 'duplicates':
         return {'ok': True, **engine.duplicates(owner, engine.read_scope(owner),
                                                 int(data.get('limit') or 30))}

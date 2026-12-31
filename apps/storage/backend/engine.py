@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.4.14'
+VERSION = '0.4.15'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'
@@ -32,8 +32,9 @@ DUP_DB = Path('/nas/sys/dupcheck/dupcache.db')
 FINDEX_DIR = Path('/nas/sys/findex')
 TRASH_DIR = Path('/nas/sys/system/data/trash')
 USER_RE = re.compile(r'^u\d+$')
-CACHE_TTL = 300
 TRASH_NAME = '.xmhub-trash'
+SCAN_RECORD_VERSION = 1
+_record_lock = threading.Lock()
 THUMB_MAX_FILES = 2000
 THUMB_WIDTH = 240
 PROXY_MAX_FILES = 60
@@ -659,6 +660,158 @@ def plugin_trash_items(owner: str) -> list:
     return out
 
 
+def _record_file(owner: str) -> Path:
+    return STATE / ('cache-%s.json' % owner)
+
+
+def _load_record(owner: str):
+    """读取持久化的扫描记录；不存在或损坏时返回 None。"""
+    path = _record_file(owner)
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding='utf-8'))
+        return data if isinstance(data, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _save_record(owner: str, data: dict):
+    """原子写入扫描记录，确保忽略/删除后的记录在插件或 NAS 重启后仍保留。"""
+    path = _record_file(owner)
+    try:
+        STATE.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix('.tmp')
+        tmp.write_text(json.dumps(data, ensure_ascii=False), encoding='utf-8')
+        os.replace(tmp, path)
+    except OSError as exc:
+        log('save scan record failed: %s' % exc)
+
+
+def _record_matches(data: dict, roots: list, ft: dict) -> bool:
+    if not isinstance(data, dict) or not isinstance(data.get('duplicates'), dict):
+        return False
+    if data.get('recordVersion') != SCAN_RECORD_VERSION:
+        return False
+    scope = data.get('scope') or {}
+    if scope.get('roots') != roots:
+        return False
+    rec_ft = data.get('filetypes') or {}
+    return (rec_ft.get('updatedAt') == ft.get('updatedAt') and
+            rec_ft.get('exts') == ft.get('exts'))
+
+
+def _dup_reclaimable(dup: dict):
+    total = 0
+    for group in dup.get('groups') or []:
+        extra = group.get('reclaimable')
+        if extra is None:
+            extra = max(0, (int(group.get('count') or 1) - 1)) * int(group.get('size') or 0)
+        total += max(0, int(extra or 0))
+    dup['reclaimable'] = total
+
+
+def _record_drop_group(owner: str, group_id: str) -> bool:
+    gid = str(group_id or '').strip()
+    if not gid:
+        return False
+    with _record_lock:
+        record = _load_record(owner)
+        if not record:
+            return False
+        dup = record.get('duplicates')
+        if not isinstance(dup, dict) or not isinstance(dup.get('groups'), list):
+            return False
+        groups = dup['groups']
+        kept = [g for g in groups if str((g or {}).get('id') or '') != gid]
+        if len(kept) == len(groups):
+            return False
+        dup['groups'] = kept
+        _dup_reclaimable(dup)
+        record['duplicates'] = dup
+        _save_record(owner, record)
+        return True
+
+
+def ignore_group(owner: str, group_id: str) -> dict:
+    """把重复组从持久化扫描记录中移除；重新扫描前不会再出现。"""
+    if not USER_RE.fullmatch(owner or ''):
+        raise ValueError('无效机主标识')
+    gid = str(group_id or '').strip()
+    if not gid:
+        raise ValueError('缺少重复组标识')
+    with _record_lock:
+        record = _load_record(owner)
+        if not record:
+            raise ValueError('扫描记录不存在，请先重新扫描')
+        dup = record.get('duplicates')
+        if record.get('recordVersion') != SCAN_RECORD_VERSION or not isinstance(dup, dict) or not isinstance(dup.get('groups'), list):
+            raise ValueError('扫描记录需要更新，请重新扫描')
+        groups = dup['groups']
+        kept = [g for g in groups if str((g or {}).get('id') or '') != gid]
+        if len(kept) != len(groups):
+            dup['groups'] = kept
+            _dup_reclaimable(dup)
+            record['duplicates'] = dup
+            _save_record(owner, record)
+            log('ignored duplicate group %s for %s' % (gid, owner))
+        return {'ok': True, 'ignored': gid, 'groups': len(kept),
+                'reclaimable': int(dup.get('reclaimable') or 0)}
+
+
+def _record_remove_paths(owner: str, rels: list) -> bool:
+    """永久删除文件后同步精简扫描记录，避免已删文件仍留在重复/大文件记录中。"""
+    wanted = {str(r or '').strip() for r in rels if str(r or '').strip()}
+    if not wanted:
+        return False
+    with _record_lock:
+        record = _load_record(owner)
+        if not record:
+            return False
+        changed = False
+        dup = record.get('duplicates')
+        if isinstance(dup, dict) and isinstance(dup.get('groups'), list):
+            new_groups = []
+            for group in dup['groups']:
+                if not isinstance(group, dict):
+                    continue
+                files = group.get('files')
+                if not isinstance(files, list):
+                    new_groups.append(group)
+                    continue
+                kept = [f for f in files if str((f or {}).get('displayPath') or '') not in wanted]
+                if len(kept) == len(files):
+                    new_groups.append(group)
+                    continue
+                changed = True
+                if len(kept) < 2:
+                    continue
+                updated = dict(group)
+                updated['files'] = kept
+                updated['count'] = len(kept)
+                updated['reclaimable'] = max(0, len(kept) - 1) * int(group.get('size') or 0)
+                updated['suggestedKeep'] = smart_keep(kept)
+                updated['representative'] = kept[0].get('path') or updated.get('representative') or ''
+                updated['displayPath'] = kept[0].get('displayPath') or updated.get('displayPath') or ''
+                updated['mtime'] = kept[0].get('mtime') or updated.get('mtime') or 0
+                new_groups.append(updated)
+            if changed:
+                dup['groups'] = new_groups
+                _dup_reclaimable(dup)
+                record['duplicates'] = dup
+        largest = record.get('largest')
+        if isinstance(largest, dict) and isinstance(largest.get('files'), list):
+            kept = [f for f in largest['files']
+                    if str((f or {}).get('displayPath') or '') not in wanted]
+            if len(kept) != len(largest['files']):
+                largest['files'] = kept
+                record['largest'] = largest
+                changed = True
+        if changed:
+            _save_record(owner, record)
+        return changed
+
+
 def delete_file(owner: str, value: str) -> dict:
     """永久删除单个用户数据文件（需前端二次确认），并记录审计日志。"""
     if not USER_RE.fullmatch(owner):
@@ -670,6 +823,7 @@ def delete_file(owner: str, value: str) -> dict:
         raise ValueError('文件不存在或已移除')
     size = full.stat().st_size
     full.unlink()
+    _record_remove_paths(owner, [rel])
     audit(owner, 'delete_file', {'path': rel, 'size': size}, True)
     log('deleted file %s size=%d' % (rel, size))
     return {'ok': True, 'deleted': rel, 'size': size}
@@ -713,6 +867,8 @@ def move_to_trash(owner: str, paths: list, group_id: str = '') -> dict:
     audit(owner, 'move_to_trash', {'moved': moved, 'missing': missing, 'groupId': group_id})
     if not moved:
         raise ValueError('所选文件已不存在或不在允许范围内')
+    if group_id:
+        _record_drop_group(owner, str(group_id))
     return {'ok': True, 'moved': moved, 'missing': missing,
             'reclaimed': sum(x['size'] for x in _read_plugin_trash(owner) if x.get('id') in
                              {m['id'] for m in moved})}
@@ -1268,22 +1424,32 @@ def scan(owner: str, force: bool = False) -> dict:
     roots = read_scope(owner)
     ft = read_filetypes(owner)
     STATE.mkdir(parents=True, exist_ok=True)
-    cache = STATE / ('cache-%s.json' % owner)
     now = int(time.time())
-    if not force and cache.is_file():
-        try:
-            data = json.loads(cache.read_text(encoding='utf-8'))
-            if (now - int(data.get('generatedAt', 0)) < CACHE_TTL and
-                    data.get('scope', {}).get('roots') == roots and
-                    data.get('filetypes', {}).get('updatedAt') == ft['updatedAt']):
-                return data
-        except (OSError, ValueError):
-            pass
+    if not force:
+        with _record_lock:
+            record = _load_record(owner)
+        if record and _record_matches(record, roots, ft):
+            # 扫描记录持久保留：仅刷新容量、回收站等实时字段，重复/大文件等结果沿用记录，
+            # 避免每次打开插件都重新查重导致已忽略的重复组重新出现。
+            base = default_root(owner)
+            record['version'] = VERSION
+            record['capacity'] = capacity()
+            record['trash'] = trash_summary(owner)
+            record['pluginTrash'] = {'items': plugin_trash_items(owner)}
+            record['filetypes'] = ft
+            record['scope'] = {
+                'roots': roots,
+                'default': base,
+                'subdirs': sorted({r[len(base):].rstrip('/') for r in roots if r != base}),
+                'options': scope_options(owner),
+            }
+            return record
     base = default_root(owner)
     subdirs = sorted({r[len(base):].rstrip('/') for r in roots if r != base})
     result = {
         'ok': True,
         'version': VERSION,
+        'recordVersion': SCAN_RECORD_VERSION,
         'owner': owner,
         'generatedAt': now,
         'scope': {'roots': roots, 'default': base, 'subdirs': subdirs,
@@ -1296,11 +1462,7 @@ def scan(owner: str, force: bool = False) -> dict:
         'trash': trash_summary(owner),
         'pluginTrash': {'items': plugin_trash_items(owner)},
     }
-    try:
-        tmp = cache.with_suffix('.tmp')
-        tmp.write_text(json.dumps(result, ensure_ascii=False), encoding='utf-8')
-        os.replace(tmp, cache)
-    except OSError:
-        pass
+    with _record_lock:
+        _save_record(owner, result)
     log('scan completed for %s scope=%s' % (owner, ','.join(roots)))
     return result

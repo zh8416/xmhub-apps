@@ -805,7 +805,7 @@ function renderDup() {
   updateDupPill();
   const groups = (d.duplicates && d.duplicates.groups) || [];
   if (!groups.length) {
-    byId('dupRows').innerHTML = '<p class="hg-field-hint">没有发现重复文件分组，或官方 dupcheck 缓存尚未建立。</p>';
+    byId('dupRows').innerHTML = '<p class="hg-field-hint">当前扫描记录中没有重复文件分组；如文件有变动，可点击「重新扫描」重新查重。</p>';
     return;
   }
   byId('dupRows').innerHTML = groups.map((g, gi) => {
@@ -929,24 +929,61 @@ function selectedDelPaths(gi) {
 function currentGroup(gi) {
   return ((scanData && scanData.duplicates && scanData.duplicates.groups) || [])[gi];
 }
-function dropGroup(gi) {
+function reindexDupDom() {
+  const host = byId('dupRows');
+  if (!host) return;
+  const groups = ((scanData && scanData.duplicates && scanData.duplicates.groups) || []);
+  const indexById = new Map(groups.map((g, i) => [String((g && g.id) || ''), i]));
+  host.querySelectorAll('.st-group').forEach(node => {
+    const idx = indexById.get(String(node.getAttribute('data-group') || ''));
+    if (idx === undefined) { node.remove(); return; }
+    node.querySelectorAll('[data-ignore-group]').forEach(el => el.setAttribute('data-ignore-group', String(idx)));
+    node.querySelectorAll('[data-smart-merge]').forEach(el => el.setAttribute('data-smart-merge', String(idx)));
+    node.querySelectorAll('[data-delete-checked]').forEach(el => el.setAttribute('data-delete-checked', String(idx)));
+    node.querySelectorAll('[data-preview-group]').forEach(el => el.setAttribute('data-preview-group', String(idx)));
+    node.querySelectorAll('[data-dup-del]').forEach(el => el.setAttribute('data-dup-del', String(idx)));
+  });
+}
+function removeDupGroupFromView(groupId) {
   const dup = scanData && scanData.duplicates;
   const groups = dup && dup.groups;
-  if (!groups || !groups[gi]) return;
-  groups.splice(gi, 1);
-  dup.reclaimable = groups.reduce((sum, g) => sum + Math.max(0, (Number(g.count) || 1) - 1) * (Number(g.size) || 0), 0);
+  if (!groups) return;
+  const gid = String(groupId || '');
+  const idx = groups.findIndex(g => String((g && g.id) || '') === gid);
+  if (idx < 0) return;
+  groups.splice(idx, 1);
+  dup.reclaimable = groups.reduce((sum, g) =>
+    sum + Math.max(0, (Number(g.count) || 1) - 1) * (Number(g.size) || 0), 0);
+  const host = byId('dupRows');
+  if (host) {
+    const node = Array.from(host.querySelectorAll('.st-group'))
+      .find(el => String(el.getAttribute('data-group') || '') === gid);
+    if (node) node.remove();
+    if (!groups.length) {
+      host.innerHTML = '<p class="hg-field-hint">当前扫描记录中没有重复文件分组；如文件有变动，可点击「重新扫描」重新查重。</p>';
+    } else if (node) {
+      reindexDupDom();
+    } else {
+      renderDup();
+    }
+  }
+  updateDupPill();
+  renderOverview();
 }
 async function refreshTrashOnly() {
   trashData = await api('trash', {});
   renderTrash();
+  if (scanData && trashData && trashData.plugin) {
+    scanData.pluginTrash = trashData.plugin;
+    renderOverview();
+  }
   await renderOperations();
 }
-async function movePaths(paths, groupId, gi, message) {
+async function movePaths(paths, groupId, message) {
   if (!paths.length) { notify('请先勾选要删除的条目'); return; }
   try {
     const res = await api('move_to_trash', { paths: paths, groupId: groupId || '' });
-    dropGroup(gi);
-    renderDup();
+    removeDupGroupFromView(groupId);
     await refreshTrashOnly();
     notify(message || ('已移入回收站 ' + res.moved.length + ' 项'));
   } catch (exc) { notify(exc.message || '移动失败', true); }
@@ -1102,15 +1139,19 @@ function bindEvents() {
       const group = currentGroup(gi);
       if (!group) return;
       const paths = (group.files || []).map(f => f.path).filter(p => p !== group.suggestedKeep);
-      await movePaths(paths, group.id, gi, '智能合并完成，已将 ' + paths.length + ' 个重复项移入回收站');
+      await movePaths(paths, group.id, '智能合并完成，已将 ' + paths.length + ' 个重复项移入回收站');
       return;
     }
     const ignore = ev.target.closest('[data-ignore-group]');
     if (ignore) {
       const gi = Number(ignore.getAttribute('data-ignore-group'));
-      dropGroup(gi);
-      renderDup();
-      notify('已忽略该重复组，重新扫描后会再次出现');
+      const group = currentGroup(gi);
+      if (!group) return;
+      try {
+        await api('ignore_group', { groupId: group.id });
+        removeDupGroupFromView(group.id);
+        notify('已忽略该重复组，重新扫描后才会再次出现');
+      } catch (exc) { notify(exc.message || '忽略失败', true); }
       return;
     }
     const del = ev.target.closest('[data-delete-checked]');
@@ -1118,7 +1159,7 @@ function bindEvents() {
       const gi = Number(del.getAttribute('data-delete-checked'));
       const group = currentGroup(gi);
       const paths = selectedDelPaths(gi);
-      await movePaths(paths, group ? group.id : '', gi, '已移入回收站 ' + paths.length + ' 项');
+      await movePaths(paths, group ? group.id : '', '已移入回收站 ' + paths.length + ' 项');
       return;
     }
     const card = ev.target.closest('.st-card');
@@ -1147,7 +1188,7 @@ function bindEvents() {
         const res = await api('delete_file', { path: rel });
         byId('pathModal').hidden = true;
         notify('已删除 ' + res.deleted);
-        await refreshAll(true);
+        await refreshAll(false);
       } catch (exc) { notify(exc.message || '删除失败', true); }
     });
   });
@@ -1173,7 +1214,7 @@ function bindEvents() {
       try {
         const res = await api('purge', { ids: ids, confirm: true });
         notify('已永久删除 ' + res.purged.length + ' 项');
-        await refreshAll(true);
+        await refreshAll(false);
       } catch (exc) { notify(exc.message || '删除失败', true); }
     });
   });
