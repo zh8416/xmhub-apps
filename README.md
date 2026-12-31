@@ -35,3 +35,12 @@ apps/
 2. 每个应用自带 `plugin.json`、`backend/`、`ui/`、`icon.png`、`README.md`、`LICENSE`、`NOTICE.md`。
 3. 发布时以应用目录为构建根，使用仓库统一签名密钥与 Actions 工作流（`scripts/publish_apps.py`）；Tag、Release 资产与 catalog 分支按应用名区分，避免多应用互相覆盖。
 4. 持久数据放机主数据目录或 `/data/backup/plugins/<id>/`；不改系统 udev / syshotplug / 挂载配置，官方数据库与日志一律只读，不触碰官方回收站。
+
+## 许可
+
+本项目采用 **GPL-3.0-or-later** 许可：
+
+- 许可全文见根目录 [`LICENSE`](LICENSE)（GNU General Public License v3.0）；按 GPLv3 第 14 条允许采用 GPL-3.0 或任何后续版本。
+- 第三方组件、素材来源与上游项目说明见根目录 [`NOTICE.md`](NOTICE.md)。
+- 各应用目录（`apps/<id>/`）随包附带自己的 `LICENSE` 与 `NOTICE.md`，单独说明该插件的第三方组件与素材（例如 iSCSI 随包的 tgt 与 musl 二进制）。
+- 版权所有 Copyright (C) 2026 zh8416。
