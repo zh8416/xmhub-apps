@@ -13,7 +13,7 @@
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
 | 当前版本 / Release | `0.4.14` / `plugin-storage-v0.4.14` |
-| 安装包 | `storage-0.4.14.mihub`（待构建，哈希待发布后回填；上一版包体 SHA-256 `ff8a7a6e09b3891851d931a62bb0c4434d5d2092d53fd1e5b303dce7ca4f6dd9`） |
+| 安装包 | `storage-0.4.14.mihub`（245,463 bytes）；包体 `package.zip` SHA-256 `d01b7f04f30f69775262d51f1106c519082573eec68cd1fff7b374bb7b6558eb`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59105`、`port=19894`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
