@@ -41,3 +41,9 @@
     - 密钥：OpenSSH ed25519 与 PEM RSA 导入并转换成功；PKCS#8 与带口令私钥返回明确拒绝提示；生成 Ed25519 密钥、复制公钥、删除密钥
     - 界面（Edge CDP，桌面 1500×950 与 390×844 触屏模拟）：顶栏与通知中心、页签、终端、状态栏、快捷键条在一屏内；粘滞 Ctrl 组合与 Esc/Enter/方向键等按钮生效；会话表单、设置保存、锁定/解锁全程无 JS 报错
   - 待用户实测：真实手机 App 通道（内网 / 外网经小米云）下的长轮询稳定性与布局手感
+
+## 测试源正式发布（2027-01-02）
+
+- 订阅源：`https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog-test/catalog.json`（公钥指纹 `de1885fa12dbb0b84f2f9d8a2c6a6e4427cf2bb471acd967ffec93f6f4cbf76f`）
+- Release：`plugin-sshterm-v0.1.0`，资产 `sshterm-0.1.0.mihub`，SHA-256 `06cf3bb4ce243acb06a36a030e77bf20650a48249a705e6bdda3cec0fc40d900`（343,308 字节）
+- 与上文离线包差异：本包由独立测试源密钥签名，签名身份与指纹不同；交付级别为发行产物闭环，待用户从测试源安装后实测。

@@ -51,3 +51,9 @@
 - 文件名：`hdmicast-0.3.1.mihub`
 - 包体大小：165,311 字节
 - 包体 SHA-256：`083bff36b136a1d62600c515836d0380818019502cea7fbff23215df2c5d0eaf`
+
+## 测试源正式发布（2027-01-02）
+
+- 订阅源：`https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog-test/catalog.json`（公钥指纹 `de1885fa12dbb0b84f2f9d8a2c6a6e4427cf2bb471acd967ffec93f6f4cbf76f`）
+- Release：`plugin-hdmicast-v0.3.1`，资产 `hdmicast-0.3.1.mihub`，SHA-256 `b12f6ce1ff57e8f5c689778e25fe1827732a3942a553b54d16f3438a25d71883`（154,156 字节）
+- 与上文离线包差异：本包由独立测试源密钥签名，签名身份与指纹不同；交付级别为发行产物闭环，待用户从测试源安装后实测。
