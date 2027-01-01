@@ -1,0 +1,68 @@
+{
+  "schemaVersion": 1,
+  "name": "zh8416 测试插件源",
+  "generatedAt": 1798819499,
+  "categories": [
+    {
+      "id": "monitoring",
+      "label": "系统监控"
+    },
+    {
+      "id": "container",
+      "label": "容器管理"
+    },
+    {
+      "id": "backup",
+      "label": "备份与同步"
+    },
+    {
+      "id": "download",
+      "label": "下载管理"
+    },
+    {
+      "id": "files",
+      "label": "文件共享"
+    },
+    {
+      "id": "media",
+      "label": "影音与安防"
+    }
+  ],
+  "packages": [
+    {
+      "id": "events",
+      "name": "事件通知中心(测试)",
+      "version": "0.4.2",
+      "category": "monitoring",
+      "categoryLabel": "系统监控",
+      "summary": "日志归集与分级提醒：把用户看得懂的固件日志和插件日志整理为中文消息，支持按告警分类配置提醒开关与多渠道自动推送。",
+      "pluginId": 59106,
+      "port": 19895,
+      "uiKey": "events",
+      "bundle": "bundles/events-0.4.2.bundle.zip",
+      "signature": "bundles/events-0.4.2.bundle.zip.sig",
+      "releaseTag": "plugin-events-v0.4.2",
+      "assetName": "events-0.4.2.mihub",
+      "assetSize": 224614,
+      "sha256": "62903b98cea2a0de80cf3df69f56c001666cb0354c88c057b67d6bbd96740efc",
+      "iconSha256": "13bf7172394e72b1795912465a866a4c37063fb09b1b10a1dbbebc1ef887c1a1",
+      "icon": "icons/events.png",
+      "channel": "stable",
+      "navigation": {
+        "entryPath": "/plugin/__URL_USER_ID__/events/",
+        "sortid": 59106,
+        "urls": []
+      },
+      "entry": {
+        "type": "unix-http"
+      },
+      "extension": {
+        "author": "zh8416",
+        "source": "https://github.com/zh8416/xmhub-apps",
+        "license": "GPL-3.0-or-later",
+        "minHubVersion": "1.3.4",
+        "architecture": "linux-arm64"
+      }
+    }
+  ]
+}
