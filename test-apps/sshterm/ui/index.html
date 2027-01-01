@@ -1,0 +1,407 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="csrf-token" content="__CSRF_TOKEN__" />
+  <meta name="session-token" content="__SESSION_TOKEN__" />
+  <meta name="plugin-base-path" content="__COMMUNITY_BASE_PATH__" />
+  <meta name="plugin-market-path" content="__PLUGIN_MARKET_PATH__" />
+  <meta name="plugin-shell-selector" content="[data-workbench-root]" />
+  <meta name="plugin-inline-selector" content="[data-workbench-root]" />
+  <meta name="xmhub-ui-engine" content="standalone" />
+  <meta name="plugin-ui-engine" content="react-hyperglass" />
+  <meta name="m5c-ui-engine" content="react-hyperglass" />
+  <meta name="theme-color" content="#F2F5F9" />
+  <title>SSH客户端</title>
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <script src="./theme-init.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=0.1.0.4" />
+</head>
+<body>
+  <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
+
+    <div class="hg-app-shell" id="sshAppShell" data-testid="standalone-workbench-sshterm">
+      <div class="hg-desktop-scrollport" id="sshScrollport" data-hg-scroll-container="true">
+        <header class="hg-topbar">
+          <div class="hg-topbar-inner">
+            <div class="hg-brand-zone">
+              <button id="returnToMarket" data-return-to-market="true" class="hg-btn hg-btn-glass hg-btn-return" type="button" aria-label="返回插件市场" title="返回插件市场"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="11 18 5 12 11 6"></polyline></svg><span>返回<span class="hg-topbar-btn-label">插件市场</span></span></button>
+              <img class="hg-brand-logo" src="./icon.png" alt="" />
+              <h1 class="hg-brand-title">SSH客户端</h1>
+            </div>
+            <div class="hg-topbar-actions">
+              <button id="refresh" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-label="刷新">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                <span>刷新</span>
+              </button>
+              <div class="hg-topbar-menu-wrap hg-notif-wrap">
+                <button id="notifBell" class="hg-btn hg-btn-glass hg-btn-topbar-compact hg-notif-bell-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="通知中心" data-testid="hg-notification-bell-btn" title="通知中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 1 1 12 0c0 4.2 1.6 6 2.5 7H3.5C4.4 16 6 14.2 6 10Z" fill="currentColor" fill-opacity="var(--svg-duotone-opacity, 0.16)"></path><path d="M6 10a6 6 0 1 1 12 0c0 4.2 1.6 6 2.5 7H3.5C4.4 16 6 14.2 6 10Z"></path><path d="M9.5 17a2.5 2.5 0 0 0 5 0"></path></svg><span id="notifBadge" class="hg-notif-badge is-primary" hidden></span></button>
+                <div id="notifPopover" class="hg-notif-popover" role="dialog" aria-label="通知中心" data-testid="hg-notification-panel" hidden>
+                  <div class="hg-notif-popover-head">
+                    <div class="hg-notif-popover-title-wrap"><strong class="hg-notif-popover-title">通知中心</strong><span id="notifCount" class="hg-notif-popover-count"></span></div>
+                  </div>
+                  <div id="notifList" class="hg-notif-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="hg-main">
+          <div class="hg-status-strip" role="status">
+            <span class="hg-status-chip" id="stripMode">状态：未解锁</span>
+            <span class="hg-status-chip" id="stripConn">连接：—</span>
+            <span class="hg-status-chip" id="stripIdle">自动锁定：—</span>
+          </div>
+
+          <div class="hg-wb-toolbar">
+            <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="SSH客户端功能页签">
+              <button type="button" class="hg-segmented-btn is-active" data-page="terminal" role="tab" aria-current="page">终端</button>
+              <button type="button" class="hg-segmented-btn" data-page="sessions" role="tab">会话</button>
+              <button type="button" class="hg-segmented-btn" data-page="keys" role="tab">密钥</button>
+              <button type="button" class="hg-segmented-btn" data-page="presets" role="tab">预设命令</button>
+              <button type="button" class="hg-segmented-btn" data-page="settings" role="tab">设置</button>
+              <button type="button" class="hg-segmented-btn" data-page="about" role="tab">说明</button>
+            </div>
+            <div class="ssh-toolbar-actions">
+              <button id="btnFontDec" class="hg-btn hg-btn-glass hg-btn-sm ssh-font-btn" type="button" aria-label="减小终端字体" title="减小字体">−</button>
+              <button id="btnFontInc" class="hg-btn hg-btn-glass hg-btn-sm ssh-font-btn" type="button" aria-label="增大终端字体" title="增大字体">＋</button>
+              <button id="btnFullscreen" class="hg-btn hg-btn-glass hg-btn-sm ssh-font-btn" type="button" aria-label="全屏终端" aria-pressed="false" title="全屏终端"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="8 3 3 3 3 8"></polyline><polyline points="16 3 21 3 21 8"></polyline><polyline points="21 16 21 21 16 21"></polyline><polyline points="3 16 3 21 8 21"></polyline></svg></button>
+              <button id="btnLock" class="hg-btn hg-btn-glass hg-btn-sm" type="button">立即锁定</button>
+            </div>
+          </div>
+
+          <p id="error" class="hg-modal-warn-box" role="alert" hidden></p>
+          <p id="pending" class="hg-modal-info-box" role="status" hidden></p>
+
+          <section id="page-terminal" class="hg-workbench-stack page is-active" role="tabpanel">
+            <section class="ssh-term-panel">
+              <div id="termTabs" class="ssh-tabbar" role="tablist" aria-label="终端标签">
+                <span id="termTabsEmpty" class="ssh-tabbar-empty">暂无打开的会话</span>
+              </div>
+              <div id="presetBar" class="ssh-preset-bar" aria-label="预设命令按钮" hidden></div>
+              <div class="ssh-term-body">
+                <div id="termEmpty" class="ssh-term-empty">
+                  <p class="ssh-term-empty-title">还没有打开的终端</p>
+                  <p class="hg-field-hint">在「会话」中选择一个会话并连接，或直接打开本机会话。</p>
+                  <div class="ssh-term-empty-actions">
+                    <button id="btnQuickLocal" class="hg-btn hg-btn-primary hg-btn-sm" type="button">打开本机 SSH</button>
+                    <button id="btnGoSessions" class="hg-btn hg-btn-glass hg-btn-sm" type="button">管理会话</button>
+                  </div>
+                </div>
+                <div id="termHost" class="ssh-term-host"></div>
+              </div>
+              <div class="ssh-term-statusbar">
+                <span id="termStatusText" class="ssh-term-status-text">未连接</span>
+                <div class="ssh-status-actions">
+                  <button id="btnFullscreenExit" class="hg-btn hg-btn-primary hg-btn-sm" type="button" hidden>退出全屏</button>
+                  <button id="btnCopyText" class="hg-btn hg-btn-glass hg-btn-sm" type="button">选择文本</button>
+                  <button id="btnKeybar" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-pressed="false">快捷键</button>
+                </div>
+              </div>
+              <div id="keybar" class="ssh-keybar" aria-label="终端快捷键" hidden>
+                <div class="ssh-keybar-row">
+                  <button type="button" class="ssh-key" data-key="esc">Esc</button>
+                  <button type="button" class="ssh-key" data-key="tab">Tab</button>
+                  <button type="button" class="ssh-key ssh-key-mod" data-mod="ctrl">Ctrl</button>
+                  <button type="button" class="ssh-key ssh-key-mod" data-mod="alt">Alt</button>
+                  <button type="button" class="ssh-key ssh-key-mod" data-mod="shift">Shift</button>
+                  <button type="button" class="ssh-key" data-key="left">←</button>
+                  <button type="button" class="ssh-key" data-key="up">↑</button>
+                  <button type="button" class="ssh-key" data-key="down">↓</button>
+                  <button type="button" class="ssh-key" data-key="right">→</button>
+                </div>
+                <div class="ssh-keybar-row">
+                  <button type="button" class="ssh-key" data-key="ctrlc">Ctrl+C</button>
+                  <button type="button" class="ssh-key" data-key="ctrld">Ctrl+D</button>
+                  <button type="button" class="ssh-key" data-key="ctrlz">Ctrl+Z</button>
+                  <button type="button" class="ssh-key" data-key="ctrll">Ctrl+L</button>
+                  <button type="button" class="ssh-key" data-key="enter">Enter</button>
+                  <button type="button" class="ssh-key" data-key="backspace">⌫</button>
+                  <button type="button" class="ssh-key" data-key="home">Home</button>
+                  <button type="button" class="ssh-key" data-key="end">End</button>
+                  <button type="button" class="ssh-key" data-char="|">|</button>
+                  <button type="button" class="ssh-key" data-char="~">~</button>
+                  <button type="button" class="ssh-key" data-char="/">/</button>
+                  <button type="button" class="ssh-key" data-char="-">-</button>
+                  <button type="button" class="ssh-key" data-key="fn">F1-F12</button>
+                </div>
+                <div id="keybarFn" class="ssh-keybar-row" hidden>
+                  <button type="button" class="ssh-key" data-key="f1">F1</button>
+                  <button type="button" class="ssh-key" data-key="f2">F2</button>
+                  <button type="button" class="ssh-key" data-key="f3">F3</button>
+                  <button type="button" class="ssh-key" data-key="f4">F4</button>
+                  <button type="button" class="ssh-key" data-key="f5">F5</button>
+                  <button type="button" class="ssh-key" data-key="f6">F6</button>
+                  <button type="button" class="ssh-key" data-key="f7">F7</button>
+                  <button type="button" class="ssh-key" data-key="f8">F8</button>
+                  <button type="button" class="ssh-key" data-key="f9">F9</button>
+                  <button type="button" class="ssh-key" data-key="f10">F10</button>
+                  <button type="button" class="ssh-key" data-key="f11">F11</button>
+                  <button type="button" class="ssh-key" data-key="f12">F12</button>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section id="page-sessions" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">会话列表</h2></div>
+                <button id="btnNewSession" class="hg-btn hg-btn-primary hg-btn-sm" type="button">新建会话</button>
+              </div>
+              <div class="hg-wb-toolbar">
+                <input id="sessionSearch" class="hg-input" type="search" placeholder="搜索名称、主机或用户名" />
+              </div>
+              <div id="sessionList" class="ssh-card-list"></div>
+            </section>
+          </section>
+
+          <section id="page-keys" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">密钥列表</h2></div>
+                <button id="btnGenKey" class="hg-btn hg-btn-glass hg-btn-sm" type="button">生成新密钥</button>
+              </div>
+              <div id="keyList" class="ssh-card-list"></div>
+            </section>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">导入私钥</h2></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <div class="hg-field-grid">
+                  <div>
+                    <label class="hg-field-label" for="kiName">密钥名称</label>
+                    <input id="kiName" class="hg-input" type="text" maxlength="48" placeholder="如：群晖登录密钥" />
+                  </div>
+                </div>
+                <div style="margin-top:12px">
+                  <label class="hg-field-label" for="kiFile">选择私钥文件</label>
+                  <input id="kiFile" class="hg-input" type="file" />
+                </div>
+                <div style="margin-top:12px">
+                  <label class="hg-field-label" for="kiContent">或粘贴私钥内容</label>
+                  <textarea id="kiContent" class="hg-input ssh-mono" rows="5" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----&#10;..."></textarea>
+                </div>
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint">支持 OpenSSH 与 PEM RSA 私钥（不支持带口令私钥，请先移除口令）；导入后转为 Dropbear 格式保存在本插件状态目录。</span>
+                  <button id="btnImportKey" class="hg-btn hg-btn-primary hg-btn-sm" type="button">导入私钥</button>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section id="page-presets" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">预设命令按钮</h2></div>
+                <button id="btnNewPreset" class="hg-btn hg-btn-primary hg-btn-sm" type="button">新建按钮</button>
+              </div>
+              <div id="presetList" class="ssh-card-list"></div>
+            </section>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 id="presetFormTitle" class="hg-dm-panel-title">新建命令按钮</h2></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <input type="hidden" id="pfId" />
+                <div>
+                  <label class="hg-field-label" for="pfName">按钮名称</label>
+                  <input id="pfName" class="hg-input" type="text" maxlength="32" placeholder="如：查看日志 / 重启服务 / 磁盘状态" />
+                </div>
+                <div style="margin-top:12px">
+                  <label class="hg-field-label" for="pfCommand">命令内容（可多行，可使用转义控制换行与回车）</label>
+                  <textarea id="pfCommand" class="hg-input ssh-mono" rows="5" placeholder="cd /var/log/r&#10;tail -n 50 messages.log/r"></textarea>
+                </div>
+                <p class="hg-field-hint">转义写法：<code>\r</code> 或 <code>/r</code> 回车（Enter）、<code>\n</code> 或 <code>/n</code> 换行、<code>\t</code> 或 <code>/t</code> Tab、<code>\e</code> 或 <code>/e</code> Esc、<code>\c</code> 或 <code>/c</code> Ctrl+C、<code>\d</code> 或 <code>/d</code> Ctrl+D、<code>\z</code> 或 <code>/z</code> Ctrl+Z、<code>\l</code> 或 <code>/l</code> Ctrl+L；<code>\\</code> 表示反斜杠本身。斜杠转义仅在后面不是字母数字时生效，普通路径如 <code>/etc</code> 不受影响。</p>
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint">保存后按钮会显示在终端页标签栏下方，点击即可向当前终端依次发送。</span>
+                  <div class="ssh-toolbar-actions">
+                    <button id="btnCancelPreset" class="hg-btn hg-btn-glass hg-btn-sm" type="button" hidden>取消编辑</button>
+                    <button id="btnSavePreset" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存按钮</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section id="page-settings" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">连接与安全设置</h2></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <div class="hg-field-grid">
+                  <div>
+                    <label class="hg-field-label" for="cfgAllowDomain">域名连接</label>
+                    <select id="cfgAllowDomain" class="hg-input">
+                      <option value="on">允许（域名 + 端口）</option>
+                      <option value="off">禁止，仅允许白名单网段内的 IP</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label class="hg-field-label" for="cfgIdleLock">无操作自动锁定（分钟）</label>
+                    <input id="cfgIdleLock" class="hg-input hg-tabular-nums" type="number" min="5" max="60" />
+                  </div>
+                  <div>
+                    <label class="hg-field-label" for="cfgIdleDisconnect">无交互自动断开（分钟）</label>
+                    <input id="cfgIdleDisconnect" class="hg-input hg-tabular-nums" type="number" min="3" max="120" />
+                  </div>
+                  <div>
+                    <label class="hg-field-label" for="cfgMaxSessions">同时连接上限</label>
+                    <input id="cfgMaxSessions" class="hg-input hg-tabular-nums" type="number" min="1" max="16" />
+                  </div>
+                  <div>
+                    <label class="hg-field-label" for="cfgMaxUnlocked">同时解锁设备数</label>
+                    <input id="cfgMaxUnlocked" class="hg-input hg-tabular-nums" type="number" min="1" max="16" />
+                  </div>
+                  <div>
+                    <label class="hg-field-label" for="cfgKeepAlive">保活间隔（秒，0 为关闭）</label>
+                    <input id="cfgKeepAlive" class="hg-input hg-tabular-nums" type="number" min="0" max="120" />
+                  </div>
+                </div>
+                <div style="margin-top:14px">
+                  <label class="hg-field-label" for="cfgCidrs">允许连接的 IP 网段（每行一个）</label>
+                  <textarea id="cfgCidrs" class="hg-input ssh-mono" rows="5" placeholder="127.0.0.0/8&#10;10.0.0.0/8&#10;172.16.0.0/12&#10;192.168.0.0/16"></textarea>
+                </div>
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint">域名默认放行；公网 IP 需加入允许网段才能连接。</span>
+                  <button id="btnSaveSettings" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存设置</button>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">关于 SSH 客户端</h2><p class="hg-plugin-kicker">插件版本 0.1.0 · 多会话终端</p></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <p><strong>功能</strong>：类似终端客户端的 SSH 工具，支持多会话管理与多标签终端；会话可配置名称、主机（IP 或域名）、端口、用户名、认证方式（密码 / 私钥 / 无需认证）、初始命令、分组与备注；内置「本机 SSH」快捷会话。</p>
+                <p><strong>解锁</strong>：进入插件需输入插件市场的「局域网管理密码」；解锁后无操作达到设定时间会自动锁定并断开当前设备的连接，不影响其它已解锁设备。可在「设置」中调整同时解锁设备数（默认 5 台）。</p>
+                <p><strong>凭据保存</strong>：登录密码使用 AES-GCM 加密保存在插件状态目录；私钥导入后转为 Dropbear 格式保存在本插件状态目录（权限 0600）。接口只返回是否已保存，不返回明文。</p>
+                <p><strong>连接方式</strong>：通过系统自带的 Dropbear SSH 客户端建立连接，终端数据经插件 HTTP 接口长轮询转发，不依赖插件市场以外的额外端口或卡片。</p>
+                <p><strong>终端交互</strong>：顶栏「− / ＋」可调节终端字体大小，右侧全屏按钮可让终端铺满整个窗口（状态栏「退出全屏」返回）；「选择文本」或在终端内长按可打开文本选择面板，自由复制回滚内容；「预设命令」页可配置多组快捷按钮，在终端标签栏下方一键发送命令，命令文本支持 <code>\r</code>/<code>/r</code> 回车、<code>\n</code>/<code>/n</code> 换行等转义控制。</p>
+                <p><strong>已知限制</strong>：私钥需为 OpenSSH 或传统 PEM RSA 格式且已移除口令（PKCS#8 及带口令私钥请先转换 / 解密）；暂不支持跳板机、端口转发与文件传输；同时打开的终端数受设置上限约束。</p>
+              </div>
+            </section>
+          </section>
+        </main>
+      </div>
+
+      <div id="lockGate" class="ssh-lock-gate">
+        <div class="ssh-lock-card">
+          <div class="ssh-lock-badge" aria-hidden="true">&gt;_</div>
+          <h2 class="ssh-lock-title">SSH 客户端已锁定</h2>
+          <p class="ssh-lock-desc">请输入插件市场的局域网管理密码解锁。解锁后可管理会话并建立 SSH 连接，无操作会自动锁定。</p>
+          <label class="hg-field-label" for="lockPassword">局域网管理密码</label>
+          <input id="lockPassword" class="hg-input" type="password" autocomplete="off" placeholder="请输入管理密码" />
+          <p id="lockError" class="hg-modal-warn-box" role="alert" hidden></p>
+          <button id="btnUnlock" class="hg-btn hg-btn-primary ssh-lock-btn" type="button">解锁</button>
+        </div>
+      </div>
+
+      <div id="sessionModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog" role="dialog" aria-modal="true" aria-labelledby="sessionModalTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="sessionModalTitle" class="hg-modal-title">新建会话</h2>
+            </div>
+            <button id="btnSessionClose" class="hg-modal-close-btn" type="button" aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <input type="hidden" id="sfId" />
+            <div class="hg-field-grid">
+              <div>
+                <label class="hg-field-label" for="sfName">会话名称</label>
+                <input id="sfName" class="hg-input" type="text" maxlength="48" placeholder="如：主路由 / 群晖" />
+              </div>
+              <div>
+                <label class="hg-field-label" for="sfGroup">分组（可选）</label>
+                <input id="sfGroup" class="hg-input" type="text" maxlength="24" placeholder="如：内网" />
+              </div>
+              <div>
+                <label class="hg-field-label" for="sfHost">主机地址（IP 或域名）</label>
+                <input id="sfHost" class="hg-input" type="text" placeholder="10.20.0.1 或 nas.example.com" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              </div>
+              <div>
+                <label class="hg-field-label" for="sfPort">端口</label>
+                <input id="sfPort" class="hg-input hg-tabular-nums" type="number" min="1" max="65535" value="22" />
+              </div>
+              <div>
+                <label class="hg-field-label" for="sfUser">用户名</label>
+                <input id="sfUser" class="hg-input" type="text" value="root" autocomplete="off" autocapitalize="off" spellcheck="false" />
+              </div>
+              <div>
+                <label class="hg-field-label" for="sfAuth">认证方式</label>
+                <select id="sfAuth" class="hg-input">
+                  <option value="password">密码</option>
+                  <option value="key">私钥</option>
+                  <option value="none">无需认证</option>
+                </select>
+              </div>
+            </div>
+            <div id="sfPasswordRow" style="margin-top:12px">
+              <label class="hg-field-label" for="sfPassword">登录密码</label>
+              <input id="sfPassword" class="hg-input" type="password" autocomplete="new-password" placeholder="请输入登录密码" />
+              <label class="hg-check-label ssh-inline-check">
+                <input type="checkbox" id="sfClearPassword" class="hg-check-input" />
+                <span class="hg-check-box" aria-hidden="true"></span>
+                <span class="hg-check-copy">清除已保存的密码</span>
+              </label>
+            </div>
+            <div id="sfKeyRow" style="margin-top:12px" hidden>
+              <label class="hg-field-label" for="sfKey">登录私钥</label>
+              <select id="sfKey" class="hg-input"></select>
+              <p class="hg-field-hint">还没有可用私钥？请先到「密钥」页导入。</p>
+            </div>
+            <div class="hg-field-grid" style="margin-top:12px">
+              <div>
+                <label class="hg-field-label" for="sfInitial">连接后自动执行的命令（可选）</label>
+                <input id="sfInitial" class="hg-input" type="text" maxlength="500" placeholder="留空则不执行" />
+              </div>
+              <div>
+                <label class="hg-field-label" for="sfNote">备注（可选）</label>
+                <input id="sfNote" class="hg-input" type="text" maxlength="200" />
+              </div>
+            </div>
+          </div>
+          <div class="hg-modal-footer">
+            <button id="btnSessionCancel" class="hg-btn hg-btn-glass" type="button">取消</button>
+            <button id="btnSessionSave" class="hg-btn hg-btn-primary" type="button">保存会话</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="copyModal" class="hg-modal-overlay" hidden>
+        <div class="hg-modal-dialog ssh-copy-dialog" role="dialog" aria-modal="true" aria-labelledby="copyModalTitle">
+          <div class="hg-modal-header">
+            <div class="hg-modal-header-copy">
+              <h2 id="copyModalTitle" class="hg-modal-title">选择并复制文本</h2>
+            </div>
+            <button id="btnCopyClose" class="hg-modal-close-btn" type="button" aria-label="关闭">×</button>
+          </div>
+          <div class="hg-modal-body">
+            <p class="hg-field-hint">在下方文本框中长按即可自由选择内容并用系统菜单复制；手机上也可以直接点「复制全部」。</p>
+            <textarea id="copyText" class="hg-input ssh-mono ssh-copy-text" rows="12" readonly spellcheck="false"></textarea>
+          </div>
+          <div class="hg-modal-footer">
+            <button id="btnCopyAll" class="hg-btn hg-btn-primary" type="button">复制全部</button>
+            <button id="btnCopySel" class="hg-btn hg-btn-glass" type="button">复制选中</button>
+          </div>
+        </div>
+      </div>
+
+      <div id="toastHost" class="hg-toast-host" hidden>
+        <div id="toast" class="hg-toast-banner hg-modal-info-box" role="status"><span class="hg-toast-text"></span></div>
+      </div>
+    </div>
+  </div>
+  <script src="./vendor/xterm.js" defer></script>
+  <script src="./vendor/addon-fit.js" defer></script>
+  <script src="app.js?v=0.1.0.4" defer></script>
+</body>
+</html>

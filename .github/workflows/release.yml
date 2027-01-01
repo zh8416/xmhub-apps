@@ -2,10 +2,22 @@ name: 发布多应用插件
 on:
   workflow_dispatch:
     inputs:
+      source:
+        description: '目标软件源：stable=主源(catalog)，test=测试源(catalog-test)'
+        type: choice
+        required: true
+        default: 'stable'
+        options:
+          - stable
+          - test
       apps:
-        description: '要发布的 apps/<id> 目录名，逗号分隔'
+        description: '要发布的插件目录名，逗号分隔（stable 对应 apps/<id>，test 对应 test-apps/<id>）'
         required: true
         default: 'storage'
+      remove:
+        description: '可选：从目标源清单移除的插件 ID，逗号分隔'
+        required: false
+        default: ''
       resign:
         description: '仅用当前源密钥重签已有 Release 资产'
         type: boolean
@@ -31,21 +43,27 @@ jobs:
           ref: 9c24e158a330ccecdfc9dd6cb330f6cf1ccd49ba
           path: .xmhub-tools
           persist-credentials: false
-      - name: 构建、签名并更新共享软件源
+      - name: 构建、签名并更新目标软件源
         env:
           GH_TOKEN: ${{ github.token }}
-          SIGNING_KEY: ${{ secrets.PLUGIN_SOURCE_SIGNING_KEY }}
+          SIGNING_KEY: ${{ inputs.source == 'test' && secrets.PLUGIN_TEST_SOURCE_SIGNING_KEY || secrets.PLUGIN_SOURCE_SIGNING_KEY }}
           APPS: ${{ inputs.apps }}
+          APPS_DIR: ${{ inputs.source == 'test' && 'test-apps' || 'apps' }}
+          CATALOG_BRANCH: ${{ inputs.source == 'test' && 'catalog-test' || 'catalog' }}
+          SOURCE_NAME: ${{ inputs.source == 'test' && 'zh8416 测试插件源' || 'zh8416 社区插件' }}
+          REMOVE: ${{ inputs.remove }}
           RESIGN: ${{ inputs.resign }}
         run: |
           set -euo pipefail
           umask 077
+          if [ -z "$SIGNING_KEY" ]; then echo "Missing signing key for source=$SOURCE_NAME" >&2; exit 1; fi
           key=$(mktemp "$RUNNER_TEMP/source.XXXXXXXX")
           trap 'rm -f -- "$key"' EXIT
           printf '%s\n' "$SIGNING_KEY" > "$key"
           unset SIGNING_KEY
           gh auth setup-git
           python3 .xmhub-tools/scripts/build_plugin_sdk.py --output "$RUNNER_TEMP/xmhub-plugin.pyz"
-          args=(--tools .xmhub-tools --key "$key" --apps "$APPS")
+          args=(--tools .xmhub-tools --key "$key" --apps "$APPS" --apps-dir "$APPS_DIR" --catalog-branch "$CATALOG_BRANCH" --source-name "$SOURCE_NAME")
+          if [ -n "$REMOVE" ]; then args+=(--remove "$REMOVE"); fi
           if [ "$RESIGN" = "true" ]; then args+=(--resign); fi
           python3 scripts/publish_apps.py "${args[@]}"

@@ -22,7 +22,7 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
-VERSION = '0.4.1'
+VERSION = '0.4.2'
 CACHE_SCHEMA = 2
 BASE = Path('/data/backup/plugins/events')
 STATE = BASE / 'state'

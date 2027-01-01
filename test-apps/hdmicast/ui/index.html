@@ -1,0 +1,347 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="csrf-token" content="__CSRF_TOKEN__" />
+  <meta name="session-token" content="__SESSION_TOKEN__" />
+  <meta name="plugin-base-path" content="__COMMUNITY_BASE_PATH__" />
+  <meta name="plugin-market-path" content="__PLUGIN_MARKET_PATH__" />
+  <meta name="plugin-shell-selector" content="[data-workbench-root]" />
+  <meta name="plugin-inline-selector" content="[data-workbench-root]" />
+  <meta name="xmhub-ui-engine" content="standalone" />
+  <meta name="plugin-ui-engine" content="react-hyperglass" />
+  <meta name="m5c-ui-engine" content="react-hyperglass" />
+  <meta name="theme-color" content="#F2F5F9" />
+  <title>HDMI大屏投放</title>
+  <link rel="icon" type="image/png" href="./icon.png" />
+  <script src="./theme-init.js"></script>
+  <link rel="stylesheet" href="./styles.css?v=0.3.1" />
+</head>
+<body>
+  <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
+
+    <div class="hg-app-shell" id="hcAppShell" data-testid="standalone-workbench-hdmicast">
+      <div class="hg-desktop-scrollport" id="hcScrollport" data-hg-scroll-container="true">
+        <header class="hg-topbar">
+          <div class="hg-topbar-inner">
+            <div class="hg-brand-zone">
+              <button id="returnToMarket" data-return-to-market="true" class="hg-btn hg-btn-glass hg-btn-return" type="button" aria-label="返回插件市场" title="返回插件市场"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="11 18 5 12 11 6"></polyline></svg><span>返回<span class="hg-topbar-btn-label">插件市场</span></span></button>
+              <img class="hg-brand-logo" src="./icon.png" alt="" />
+              <h1 class="hg-brand-title">HDMI大屏投放</h1>
+            </div>
+            <div class="hg-topbar-actions">
+              <button id="btnGateLock" class="hg-btn hg-btn-glass hg-btn-sm" type="button" hidden>锁定</button>
+              <button id="refresh" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-label="刷新">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg>
+                <span>刷新</span>
+              </button>
+              <div class="hg-topbar-menu-wrap hg-notif-wrap">
+                <button id="notifBell" class="hg-btn hg-btn-glass hg-btn-topbar-compact hg-notif-bell-btn" type="button" aria-haspopup="dialog" aria-expanded="false" aria-label="通知中心" data-testid="hg-notification-bell-btn" title="通知中心"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 10a6 6 0 1 1 12 0c0 4.2 1.6 6 2.5 7H3.5C4.4 16 6 14.2 6 10Z" fill="currentColor" fill-opacity="var(--svg-duotone-opacity, 0.16)"></path><path d="M6 10a6 6 0 1 1 12 0c0 4.2 1.6 6 2.5 7H3.5C4.4 16 6 14.2 6 10Z"></path><path d="M9.5 17a2.5 2.5 0 0 0 5 0"></path></svg><span id="notifBadge" class="hg-notif-badge is-primary" hidden></span></button>
+                <div id="notifPopover" class="hg-notif-popover" role="dialog" aria-label="通知中心" data-testid="hg-notification-panel" hidden>
+                  <div class="hg-notif-popover-head">
+                    <div class="hg-notif-popover-title-wrap"><strong class="hg-notif-popover-title">通知中心</strong><span id="notifCount" class="hg-notif-popover-count"></span></div>
+                  </div>
+                  <div id="notifList" class="hg-notif-list"></div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </header>
+
+        <main class="hg-main">
+          <div class="hg-status-strip" role="status">
+            <span class="hg-status-chip" id="stripHdmi">HDMI：检测中</span>
+            <span class="hg-status-chip" id="stripPlay">播放：—</span>
+            <span class="hg-status-chip" id="stripMute">静音：—</span>
+          </div>
+
+          <div class="hg-wb-toolbar">
+            <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="HDMI大屏投放功能页签">
+              <button type="button" class="hg-segmented-btn is-active" data-page="remote" role="tab" aria-current="page">电视遥控</button>
+              <button type="button" class="hg-segmented-btn" data-page="files" role="tab">文件投放</button>
+              <button type="button" class="hg-segmented-btn" data-page="banner" role="tab">初始页</button>
+              <button type="button" class="hg-segmented-btn" data-page="settings" role="tab">设置</button>
+              <button type="button" class="hg-segmented-btn" data-page="about" role="tab">说明</button>
+            </div>
+            <div class="hc-toolbar-actions">
+              <button id="btnStopAll" class="hg-btn hg-btn-glass hg-btn-sm" type="button">停止播放</button>
+            </div>
+          </div>
+
+          <p id="error" class="hg-modal-warn-box" role="alert" hidden></p>
+          <p id="pending" class="hg-modal-info-box" role="status" hidden></p>
+
+          <!-- 电视遥控 -->
+          <section id="page-remote" class="hg-workbench-stack page is-active" role="tabpanel">
+            <section class="hc-now-card">
+              <div class="hc-now-head">
+                <div style="min-width:0">
+                  <p class="hc-now-title" id="nowTitle">未在播放</p>
+                  <p class="hc-now-sub" id="nowSub">在「文件投放」页选择视频投到 HDMI 大屏</p>
+                </div>
+                <div class="hc-status-chips">
+                  <span class="hc-chip" id="chipHdmi">HDMI —</span>
+                  <span class="hc-chip" id="chipRate">1x</span>
+                  <span class="hc-chip" id="chipMute">音量 —</span>
+                </div>
+              </div>
+              <div class="hc-progress">
+                <span class="hc-progress-time" id="timeCur">0:00</span>
+                <div class="hc-progress-track" id="progressTrack" aria-label="播放进度">
+                  <div class="hc-progress-rail"><div class="hc-progress-fill" id="progressFill" style="width:0%"></div></div>
+                </div>
+                <span class="hc-progress-time" id="timeDur">0:00</span>
+              </div>
+              <div class="hc-remote">
+                <button id="btnPrev" class="hg-btn hg-btn-glass" type="button" title="上一条">⏮ 上一条</button>
+                <button id="btnBackward" class="hg-btn hg-btn-glass" type="button" title="快退 10 秒">−10s</button>
+                <button id="btnPlayToggle" class="hg-btn hg-btn-primary" type="button" title="播放 / 暂停">⏯ 播放 / 暂停</button>
+                <button id="btnForward" class="hg-btn hg-btn-glass" type="button" title="快进 10 秒">+10s</button>
+                <button id="btnNext" class="hg-btn hg-btn-glass" type="button" title="下一条">⏭ 下一条</button>
+                <button id="btnRate" class="hg-btn hg-btn-glass" type="button" title="切换倍速">倍速 2x</button>
+                <button id="btnVolDown" class="hg-btn hg-btn-glass" type="button" title="音量减">音量 −</button>
+                <button id="btnVolUp" class="hg-btn hg-btn-glass" type="button" title="音量加">音量 ＋</button>
+                <button id="btnMuteAlsa" class="hg-btn hg-btn-glass" type="button" title="系统静音 / 恢复">静音开关</button>
+                <button id="btnStop" class="hg-btn hg-btn-glass" type="button" title="停止播放">⏹ 停止</button>
+              </div>
+            </section>
+
+            <section class="hc-now-card">
+              <div class="hc-now-head">
+                <p class="hc-now-title" style="font-size:14px">本次投放队列</p>
+                <span class="hc-chip" id="queueCount">0 个</span>
+              </div>
+              <div class="hc-queue" id="queueList">
+                <div class="hc-empty" id="queueEmpty">还没有投放任务。在「文件投放」页选择视频后点击「投放所选」。</div>
+              </div>
+            </section>
+          </section>
+
+          <!-- 文件投放 -->
+          <section id="page-files" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hc-now-card">
+              <div class="hc-crumbs" id="crumbs"></div>
+              <div class="hc-file-list" id="fileList">
+                <div class="hc-empty">正在加载目录…</div>
+              </div>
+              <div class="hc-cast-bar">
+                <span class="hg-field-hint" id="castHint">已选 0 个视频（最多 20 个，可连播）</span>
+                <div style="display:flex;gap:8px;flex:0 0 auto">
+                  <button id="btnClearSel" class="hg-btn hg-btn-glass hg-btn-sm" type="button">清除选择</button>
+                  <button id="btnCast" class="hg-btn hg-btn-primary hg-btn-sm" type="button">投放所选</button>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <!-- 初始页自定义 -->
+          <section id="page-banner" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">NAS 监控看板</h2><p class="hg-plugin-kicker">深色大屏仪表盘 · 一键投到待机页</p></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <p class="hg-field-hint" style="line-height:1.6">
+                  实时采集 CPU 负载与平均负载、内存、15TB 存储池容量、双块 8TB 硬盘 SMART 健康与温度、网口实时速率与运行时长，渲染成 1920×1080 深色仪表盘，设为 HDMI 待机画面。
+                </p>
+                <div class="hc-status-chips" id="dashChips" style="margin-top:12px">
+                  <span class="hc-chip" id="chipLiveState">实时看板：—</span>
+                  <span class="hc-chip" id="chipDashCpu">CPU：—</span>
+                  <span class="hc-chip" id="chipDashMem">内存：—</span>
+                  <span class="hc-chip" id="chipDashPool">存储池：—</span>
+                  <span class="hc-chip" id="chipDashDisk">硬盘：—</span>
+                </div>
+                <div class="hc-switch-grid" style="margin-top:14px">
+                  <label class="hg-check-label">
+                    <input type="checkbox" id="cfgLiveDashboard" class="hg-check-input" />
+                    <span class="hg-check-box" aria-hidden="true"></span>
+                    <span class="hg-check-copy">实时看板模式：常驻显示、时钟每秒更新，其余指标按下方间隔刷新（无黑屏闪烁，不改动系统图片）</span>
+                  </label>
+                </div>
+                <div class="hg-field-grid" style="margin-top:10px;max-width:240px">
+                  <div>
+                    <label class="hg-field-label" for="cfgLiveInterval">监控指标刷新间隔（秒）</label>
+                    <select id="cfgLiveInterval" class="hg-input">
+                      <option value="3">3 秒</option>
+                      <option value="5">5 秒</option>
+                      <option value="10">10 秒</option>
+                      <option value="15">15 秒</option>
+                      <option value="30">30 秒</option>
+                    </select>
+                  </div>
+                </div>
+                <p class="hg-field-hint" style="margin-top:10px;line-height:1.6">
+                  实时看板与静态待机页互斥：开启实时看板后，播放视频时画面自动让给视频，停止后恢复实时看板；关闭后回到之前设置的静态待机页。
+                </p>
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint" id="dashHint">静态看板需先停止播放，约需 3~4 秒。</span>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button id="btnDashData" class="hg-btn hg-btn-glass hg-btn-sm" type="button">刷新数据</button>
+                    <button id="btnLiveApply" class="hg-btn hg-btn-glass hg-btn-sm" type="button">应用实时设置</button>
+                    <button id="btnDashboardShow" class="hg-btn hg-btn-primary hg-btn-sm" type="button">生成静态看板到待机页</button>
+                  </div>
+                </div>
+              </div>
+            </section>
+
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">待机初始页</h2><p class="hg-plugin-kicker">替换 HDMI 未播放时的背景画面</p></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <div class="hc-status-chips" id="bannerChips">
+                  <span class="hc-chip" id="chipBannerState">状态：检测中</span>
+                  <span class="hc-chip" id="chipBannerBackup">原图备份：—</span>
+                  <span class="hc-chip" id="chipWeston">显示服务：—</span>
+                </div>
+                <p class="hg-field-hint" style="margin-top:12px;line-height:1.6">
+                  可直接从 NAS 里选一张照片，或从手机/电脑上传 JPG、PNG 图片，自动裁切为 1920×1080 并替换为 HDMI 待机背景（播放时自动覆盖，停止后回到这张图）。
+                  首次更换前会自动备份系统原图，可随时一键恢复。系统 OTA 升级可能覆盖此文件，升级后重新设置即可。
+                </p>
+                <input type="file" id="bannerFileInput" accept="image/jpeg,image/png" hidden />
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint">更换时请先停止正在播放的视频，约需 2~3 秒。</span>
+                  <div style="display:flex;gap:8px;flex-wrap:wrap">
+                    <button id="btnBannerReset" class="hg-btn hg-btn-glass hg-btn-sm" type="button">恢复系统原图</button>
+                    <button id="btnBannerUpload" class="hg-btn hg-btn-glass hg-btn-sm" type="button">上传图片</button>
+                    <button id="btnBannerPick" class="hg-btn hg-btn-primary hg-btn-sm" type="button">从 NAS 选照片</button>
+                  </div>
+                </div>
+                <div id="bannerPicker" class="hc-file-list" style="margin-top:14px" hidden>
+                  <div class="hc-crumbs" id="bannerCrumbs"></div>
+                  <div id="bannerFileList" class="hc-file-list"></div>
+                  <div class="hc-cast-bar">
+                    <span class="hg-field-hint" id="bannerPickHint">请选择一张照片</span>
+                    <div style="display:flex;gap:8px;flex:0 0 auto">
+                      <button id="btnBannerPickClose" class="hg-btn hg-btn-glass hg-btn-sm" type="button">收起</button>
+                      <button id="btnBannerUseSelected" class="hg-btn hg-btn-primary hg-btn-sm" type="button">设为初始页</button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <!-- 设置 -->
+          <section id="page-settings" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">播放与静音</h2></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <div class="hc-switch-grid">
+                  <label class="hg-check-label">
+                    <input type="checkbox" id="cfgMuteAlways" class="hg-check-input" />
+                    <span class="hg-check-box" aria-hidden="true"></span>
+                    <span class="hg-check-copy">开播前系统静音（推荐，硬件层零漏音）</span>
+                  </label>
+                  <label class="hg-check-label">
+                    <input type="checkbox" id="cfgZeroVolume" class="hg-check-input" />
+                    <span class="hg-check-box" aria-hidden="true"></span>
+                    <span class="hg-check-copy">播放器音量同时归零（双保险）</span>
+                  </label>
+                  <label class="hg-check-label">
+                    <input type="checkbox" id="cfgRestore" class="hg-check-input" />
+                    <span class="hg-check-box" aria-hidden="true"></span>
+                    <span class="hg-check-copy">停止 / 播放结束后自动恢复系统音量</span>
+                  </label>
+                </div>
+                <div class="hg-field-grid" style="margin-top:14px">
+                  <div>
+                    <label class="hg-field-label" for="cfgMaxPlaylist">单次连播上限</label>
+                    <input id="cfgMaxPlaylist" class="hg-input hg-tabular-nums" type="number" min="1" max="50" />
+                  </div>
+                </div>
+                <div style="margin-top:14px">
+                  <label class="hg-field-label" for="cfgRoots">允许浏览的目录（每行一个，留空自动发现数据池）</label>
+                  <textarea id="cfgRoots" class="hg-input" rows="4" placeholder="/home/u184989831/pool0/data"></textarea>
+                </div>
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint">静音开关会保存当前系统音量并在恢复时还原，请勿在系统其他声音任务运行时切换。</span>
+                  <button id="btnSaveSettings" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存设置</button>
+                </div>
+              </div>
+            </section>
+
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">门禁与 CEC</h2></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <div class="hc-switch-grid">
+                  <label class="hg-check-label">
+                    <input type="checkbox" id="cfgGateEnabled" class="hg-check-input" />
+                    <span class="hg-check-box" aria-hidden="true"></span>
+                    <span class="hg-check-copy">进入插件需输入插件市场局域网管理密码（默认关）</span>
+                  </label>
+                  <div id="cecConfigBox" hidden>
+                    <label class="hg-check-label">
+                      <input type="checkbox" id="cfgCecEnabled" class="hg-check-input" />
+                      <span class="hg-check-box" aria-hidden="true"></span>
+                      <span class="hg-check-copy">启用 CEC 电视联动（仅检测到 CEC 设备时显示）</span>
+                    </label>
+                    <label class="hg-check-label" style="margin-top:10px">
+                      <input type="checkbox" id="cfgCecAutoWake" class="hg-check-input" />
+                      <span class="hg-check-box" aria-hidden="true"></span>
+                      <span class="hg-check-copy">开播时自动唤醒电视并切换 HDMI 输入源</span>
+                    </label>
+                  </div>
+                </div>
+                <p class="hg-field-hint" id="cecStatusText" style="margin-top:10px">CEC 检测中…</p>
+                <div id="cecActions" class="hc-remote" style="margin-top:10px" hidden>
+                  <button id="btnCecWake" class="hg-btn hg-btn-glass" type="button">唤醒电视</button>
+                  <button id="btnCecPlay" class="hg-btn hg-btn-glass" type="button">CEC 播放</button>
+                  <button id="btnCecPause" class="hg-btn hg-btn-glass" type="button">CEC 暂停</button>
+                  <button id="btnCecStandby" class="hg-btn hg-btn-glass" type="button">电视待机</button>
+                </div>
+                <div class="hg-wb-toolbar" style="margin-top:14px">
+                  <span class="hg-field-hint">门禁开启后，手机和电脑可各自解锁，互不影响。</span>
+                  <button id="btnSaveSettings2" class="hg-btn hg-btn-primary hg-btn-sm" type="button">保存设置</button>
+                </div>
+              </div>
+            </section>
+          </section>
+
+          <!-- 说明 -->
+          <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
+            <section class="hg-dm-panel">
+              <div class="hg-dm-panel-head">
+                <div><h2 class="hg-dm-panel-title">关于 HDMI 大屏投放</h2><p class="hg-plugin-kicker">插件版本 0.3.1 · HDMI 直连播放</p></div>
+              </div>
+              <div class="hg-dm-panel-body">
+                <p><strong>功能</strong>：把 NAS 里的视频投到 HDMI 电视/显示器，用手机或电脑遥控播放；支持多选连播、进度拖动、倍速、音量与静音控制，并可自定义待机初始页。</p>
+                <p><strong>投放</strong>：在「文件投放」页进入数据池目录选择视频，点击「投放所选」；投放前会按系统解码规格预检，超规格文件写明原因并可强制交给系统播放器尝试。</p>
+                <p><strong>播放规格</strong>：H.264 最高 4K/30fps 且码率 ≤50Mbps；HEVC 最高 4K/30fps（码率 ≤150Mbps）或 2.5K/60fps；VP9/AV1 同档 50Mbps；码率/帧率按整数判定，与系统一致。4K 高码率片源容易卡顿，1080p HEVC 8~15Mbps 最流畅。</p>
+                <p><strong>静音</strong>：显示器或电视没有音量调节时，保持「开播前系统静音」开启，播放全程零声音，停止/播完自动恢复系统音量。</p>
+                <p><strong>初始页与实时看板</strong>：「初始页」页可开启实时看板模式（常驻全屏底层窗口，时钟每秒实时跳动，CPU/内存/存储池/SMART/网络按 3~30 秒可设间隔刷新，无黑屏闪烁，播放视频时自动让出画面，不改动系统文件）；也可从 NAS 选照片或上传 JPG/PNG 替换静态待机背景，首次更换前自动备份系统原图，可一键恢复。两种模式互斥。</p>
+                <p><strong>CEC 电视</strong>：预配置 CEC 联动，仅在检测到 CEC 设备时显示相关开关与按钮；纯显示器无此功能，不影响投放。</p>
+                <p><strong>门禁</strong>：默认关闭；开启后进入插件需输入插件市场局域网管理密码，多台设备可各自解锁互不干扰。</p>
+                <p><strong>已知限制</strong>：仅支持本地视频文件直投（不支持网络直播流）；暂停/倍速由官方播放器提供。</p>
+              </div>
+            </section>
+          </section>
+        </main>
+      </div>
+
+      <div id="toastHost" class="hg-toast-host" hidden>
+        <div id="toast" class="hg-toast-banner hg-modal-info-box" role="status"><span class="hg-toast-text"></span></div>
+      </div>
+
+      <div id="lockGate" class="hc-lock-gate" hidden>
+        <div class="hc-lock-card">
+          <div class="hc-lock-icon">🔒</div>
+          <h2 class="hc-lock-title">HDMI 大屏投放</h2>
+          <p class="hc-lock-sub">请输入插件市场的局域网管理密码以解锁</p>
+          <input id="gatePassword" class="hg-input" type="password" autocomplete="current-password" placeholder="局域网管理密码" />
+          <p id="gateError" class="hg-modal-warn-box" role="alert" hidden></p>
+          <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px">
+            <button id="btnGateUnlock" class="hg-btn hg-btn-primary" type="button">解锁</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script src="app.js?v=0.3.1" defer></script>
+</body>
+</html>
