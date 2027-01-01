@@ -11,9 +11,9 @@ on:
           - stable
           - test
       apps:
-        description: '要发布的插件目录名，逗号分隔（stable 对应 apps/<id>，test 对应 test-apps/<id>）'
-        required: true
-        default: 'storage'
+        description: '要发布的插件目录名，逗号分隔；仅移除插件时留空（stable 对应 apps/<id>，test 对应 test-apps/<id>）'
+        required: false
+        default: ''
       remove:
         description: '可选：从目标源清单移除的插件 ID，逗号分隔'
         required: false
