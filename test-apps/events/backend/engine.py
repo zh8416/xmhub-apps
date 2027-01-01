@@ -52,9 +52,9 @@ PLUGIN_LOG_LIMIT = 80
 PLUGIN_LOG_PER_SOURCE = 30
 
 PLUGIN_NAMES = {
-    'storage': '存储与重复文件治理',
+    'storage': '存储分析',
     'nasbackup': '多版本备份',
-    'usbbackup': 'USB 备份',
+    'usbbackup': '移动备份',
     'iscsi': 'iSCSI 服务',
     'shadowrt': 'ShadowRT',
     'hub': '插件市场',
@@ -78,8 +78,8 @@ SYSTEMD_SERVICE_CN = {
     'ssh': 'SSH 远程登录服务',
     'nginx': 'Web 服务',
     'webdav': 'WebDAV 文件服务',
-    'iscsi': 'iSCSI 存储服务',
-    'tgtd': 'iSCSI 存储服务',
+    'iscsi': 'iSCSI 块存储服务',
+    'tgtd': 'iSCSI 块存储服务',
     'dnsmasq': 'DNS 服务',
     'nfs': 'NFS 文件服务',
 }
@@ -522,22 +522,22 @@ def _translate_usbbackup_op(data: dict, names: dict):
     name = str(data.get('name') or names.get(tid) or ('任务 ' + tid[-6:]))
     ok = data.get('ok', True)
     direction = data.get('direction')
-    act = '导出到 USB' if direction == 'export' else ('从 USB 导入' if direction == 'import' else 'USB 备份')
+    act = '导出到 USB' if direction == 'export' else ('从 USB 导入' if direction == 'import' else '移动备份')
     if kind == 'task_run':
         if ok:
             size = str(data.get('bytesText') or _fmt_bytes(data.get('bytes')) or '')
-            return 'INFO', 'USB 备份任务「%s」%s 成功：%s 个文件%s' % (name, act, data.get('files', 0), ('，' + size) if size else '')
+            return 'INFO', '移动备份任务「%s」%s 成功：%s 个文件%s' % (name, act, data.get('files', 0), ('，' + size) if size else '')
         err = data.get('error') or data.get('message') or ''
-        return 'WARNING', 'USB 备份任务「%s」%s 失败%s' % (name, act, ('：' + str(err)[:100]) if err else '')
+        return 'WARNING', '移动备份任务「%s」%s 失败%s' % (name, act, ('：' + str(err)[:100]) if err else '')
     if kind == 'task_create':
-        return 'NOTICE', '创建 USB 备份任务「%s」' % name
+        return 'NOTICE', '创建 移动备份任务「%s」' % name
     if kind == 'task_update':
-        return 'NOTICE', '修改 USB 备份任务「%s」' % name
+        return 'NOTICE', '修改 移动备份任务「%s」' % name
     if kind == 'task_delete':
-        return 'NOTICE', '删除 USB 备份任务「%s」' % name
+        return 'NOTICE', '删除 移动备份任务「%s」' % name
     if kind == 'mkdir_dir':
         return 'NOTICE', '新建文件夹：%s' % (data.get('ref') or '')
-    return ('WARNING' if not ok else 'NOTICE'), 'USB 备份操作：%s（任务 %s）' % (kind or '未知操作', name)
+    return ('WARNING' if not ok else 'NOTICE'), '移动备份操作：%s（任务 %s）' % (kind or '未知操作', name)
 
 
 def _translate_storage_op(data: dict):
@@ -590,7 +590,7 @@ def _translate_engine_line(plugin_id: str, msg: str):
     low = msg.lower()
     if plugin_id == 'storage':
         if 'storage plugin started' in low or 'storage readonly plugin started' in low:
-            return 'INFO', '存储与重复文件治理插件已启动'
+            return 'INFO', '存储分析插件已启动'
         m = re.search(r'scan completed for \S+ scope=(\S+)', msg)
         if m:
             return 'INFO', '重复文件扫描完成（范围：%s）' % m.group(1)
@@ -615,13 +615,13 @@ def _translate_engine_line(plugin_id: str, msg: str):
             return 'NOTICE', '定时任务已触发（任务 %s）' % m.group(1)
     if plugin_id == 'usbbackup':
         if 'usbbackup plugin started' in low:
-            return 'INFO', 'USB 备份插件已启动'
+            return 'INFO', '移动备份插件已启动'
         m = re.search(r'usb mounted: (\S+)', msg)
         if m:
             return 'NOTICE', '检测到 USB 存储挂载：%s' % m.group(1)
         m = re.search(r'usb baseline initialized: (\S+)', msg)
         if m:
-            return 'NOTICE', '已初始化 USB 备份基线：%s' % m.group(1)
+            return 'NOTICE', '已初始化 移动备份基线：%s' % m.group(1)
     if plugin_id in ('storage', 'nasbackup', 'usbbackup'):
         failed = any(k in low for k in ('failed', 'error', '失败', '异常'))
         return ('WARNING' if failed else 'INFO'), msg[:140]

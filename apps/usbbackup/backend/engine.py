@@ -1,4 +1,4 @@
-"""USB备份 —— 类群晖 USB Copy 的 USB 导入/导出、多版本与轮换引擎（GPL-3.0-or-later）。
+"""移动备份 —— 类群晖 USB Copy 的 USB 导入/导出、多版本与轮换引擎（GPL-3.0-or-later）。
 
 设计约束：
 1. 不改动系统 udev / syshotplug / 挂载配置，仅通过 /proc/mounts 发现系统已挂载的 USB 设备；
@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '1.0.20'
+VERSION = '1.0.21'
 BASE = Path('/data/backup/plugins/usbbackup')
 STATE = BASE / 'state'
 TASKS_FILE = STATE / 'tasks.json'

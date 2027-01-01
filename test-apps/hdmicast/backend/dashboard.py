@@ -469,7 +469,7 @@ def render(d: dict, out_path: str = None, cr=None, draw_clock: bool = True,
         cv.line(64, 954, 1856, 954, CARD_LINE, 1.5)
         cv.circle(76, 1002, 6, GREEN if d['healthy'] else AMBER)
         cv.text(96, 992, '所有监控指标正常   ·   CPU / 内存 / 存储池 / SMART / 网络', 18, MUTED)
-        cv.text(1856, 992, 'HDMI 大屏投放 · NAS 监控看板', 17, DIM, False, 'right')
+        cv.text(1856, 992, 'HDMI 投屏 · NAS 监控看板', 17, DIM, False, 'right')
         if out_path:
             cv.save(out_path)
         return out_path

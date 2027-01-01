@@ -1,4 +1,4 @@
-/* HDMI大屏投放 —— 投片与遥控界面（GPL-3.0-or-later）
+/* HDMI 投屏 —— 投片与遥控界面（GPL-3.0-or-later）
  * 外观与交互沿用上游 HyperGlass 设计系统。
  */
 (function () {

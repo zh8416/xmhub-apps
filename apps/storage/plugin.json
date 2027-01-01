@@ -1,11 +1,11 @@
 {
   "id": "storage",
-  "name": "存储与重复文件治理",
+  "name": "存储分析",
   "summary": "只读分析空间占用、重复文件、大文件与回收站，提供内置视频原片预览，安全掌握存储状况。",
   "category": "files",
   "pluginId": 59105,
   "port": 19894,
-  "version": "0.4.17",
+  "version": "0.4.18",
   "author": "zh8416",
   "source": "https://github.com/zh8416/xmhub-apps",
   "license": "GPL-3.0-or-later",

@@ -13,10 +13,10 @@
   <meta name="plugin-ui-engine" content="react-hyperglass" />
   <meta name="m5c-ui-engine" content="react-hyperglass" />
   <meta name="theme-color" content="#F2F5F9" />
-  <title>SSH客户端</title>
+  <title>SSH 终端</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=0.1.0.4" />
+  <link rel="stylesheet" href="./styles.css?v=0.1.1.4" />
 </head>
 <body>
   <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
@@ -28,7 +28,7 @@
             <div class="hg-brand-zone">
               <button id="returnToMarket" data-return-to-market="true" class="hg-btn hg-btn-glass hg-btn-return" type="button" aria-label="返回插件市场" title="返回插件市场"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="11 18 5 12 11 6"></polyline></svg><span>返回<span class="hg-topbar-btn-label">插件市场</span></span></button>
               <img class="hg-brand-logo" src="./icon.png" alt="" />
-              <h1 class="hg-brand-title">SSH客户端</h1>
+              <h1 class="hg-brand-title">SSH 终端</h1>
             </div>
             <div class="hg-topbar-actions">
               <button id="refresh" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-label="刷新">
@@ -56,7 +56,7 @@
           </div>
 
           <div class="hg-wb-toolbar">
-            <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="SSH客户端功能页签">
+            <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="SSH 终端功能页签">
               <button type="button" class="hg-segmented-btn is-active" data-page="terminal" role="tab" aria-current="page">终端</button>
               <button type="button" class="hg-segmented-btn" data-page="sessions" role="tab">会话</button>
               <button type="button" class="hg-segmented-btn" data-page="keys" role="tab">密钥</button>
@@ -277,7 +277,7 @@
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于 SSH 客户端</h2><p class="hg-plugin-kicker">插件版本 0.1.0 · 多会话终端</p></div>
+                <div><h2 class="hg-dm-panel-title">关于 SSH 终端</h2><p class="hg-plugin-kicker">插件版本 0.1.1 · 多会话终端</p></div>
               </div>
               <div class="hg-dm-panel-body">
                 <p><strong>功能</strong>：类似终端客户端的 SSH 工具，支持多会话管理与多标签终端；会话可配置名称、主机（IP 或域名）、端口、用户名、认证方式（密码 / 私钥 / 无需认证）、初始命令、分组与备注；内置「本机 SSH」快捷会话。</p>
@@ -295,7 +295,7 @@
       <div id="lockGate" class="ssh-lock-gate">
         <div class="ssh-lock-card">
           <div class="ssh-lock-badge" aria-hidden="true">&gt;_</div>
-          <h2 class="ssh-lock-title">SSH 客户端已锁定</h2>
+          <h2 class="ssh-lock-title">SSH 终端已锁定</h2>
           <p class="ssh-lock-desc">请输入插件市场的局域网管理密码解锁。解锁后可管理会话并建立 SSH 连接，无操作会自动锁定。</p>
           <label class="hg-field-label" for="lockPassword">局域网管理密码</label>
           <input id="lockPassword" class="hg-input" type="password" autocomplete="off" placeholder="请输入管理密码" />
@@ -402,6 +402,6 @@
   </div>
   <script src="./vendor/xterm.js" defer></script>
   <script src="./vendor/addon-fit.js" defer></script>
-  <script src="app.js?v=0.1.0.4" defer></script>
+  <script src="app.js?v=0.1.1.4" defer></script>
 </body>
 </html>

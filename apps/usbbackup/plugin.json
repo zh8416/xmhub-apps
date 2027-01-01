@@ -1,11 +1,11 @@
 {
   "id": "usbbackup",
-  "name": "USB备份",
+  "name": "移动备份",
   "summary": "类群晖 USB Copy：插入即备份、定时与手动执行，支持增量、镜像、多版本与 Smart Recycle 轮换。",
   "category": "files",
   "pluginId": 59107,
   "port": 19897,
-  "version": "1.0.20",
+  "version": "1.0.21",
   "author": "zh8416",
   "source": "https://github.com/zh8416/xmhub-apps",
   "license": "GPL-3.0-or-later",

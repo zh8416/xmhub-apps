@@ -1,4 +1,4 @@
-# iSCSI 存储（xmhub-apps/iscsi）
+# iSCSI 块存储（xmhub-apps/iscsi）
 
 面向 [Xiaomi NAS Plugin Hub](https://github.com/zhao0349/xiaomi-nas-plugin-hub) 的独立扩展，把小米智能存储 RP05 变成标准 iSCSI Target，供 Windows / 群晖 / 飞牛等 iSCSI Initiator 挂载为本地磁盘。
 

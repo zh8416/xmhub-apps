@@ -1,4 +1,4 @@
-# HDMI大屏投放 · 验收测试记录
+# HDMI 投屏 · 验收测试记录
 
 - 版本：0.3.1
 - 日期：2027-01-01（离线安装开发与自测）
@@ -57,3 +57,7 @@
 - 订阅源：`https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog-test/catalog.json`（公钥指纹 `de1885fa12dbb0b84f2f9d8a2c6a6e4427cf2bb471acd967ffec93f6f4cbf76f`）
 - Release：`plugin-hdmicast-v0.3.1`，资产 `hdmicast-0.3.1.mihub`，SHA-256 `b12f6ce1ff57e8f5c689778e25fe1827732a3942a553b54d16f3438a25d71883`（154,156 字节）
 - 与上文离线包差异：本包由独立测试源密钥签名，签名身份与指纹不同；交付级别为发行产物闭环，待用户从测试源安装后实测。
+
+## 名称与图标更新（2027-01-02）
+
+- 显示名调整为「HDMI 投屏」，图标统一替换为深空科技风（A/C 备选）；升级补丁版本至 0.3.2，功能与数据格式不变。

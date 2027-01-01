@@ -1,4 +1,4 @@
-"""WSGI application for the USB备份 extension (GPL-3.0-or-later).
+"""WSGI application for the 移动备份 extension (GPL-3.0-or-later).
 
 The Hub's sdk_http.py runs this module behind an authenticated local Unix
 socket and supplies the NAS owner in environ["REMOTE_USER"].

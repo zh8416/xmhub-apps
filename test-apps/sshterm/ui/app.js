@@ -1,4 +1,4 @@
-/* SSH客户端 —— 多会话终端界面（GPL-3.0-or-later）
+/* SSH 终端 —— 多会话终端界面（GPL-3.0-or-later）
  * 外观与交互沿用上游 HyperGlass 设计系统。
  */
 (function () {

@@ -1,11 +1,11 @@
 {
   "id": "hdmicast",
-  "name": "HDMI大屏投放",
+  "name": "HDMI 投屏",
   "summary": "把 NAS 里的视频投到 HDMI 电视/显示器：目录浏览与连播、手机遥控（进度/倍速/音量/静音）、播放规格预检、自定义待机初始页、CEC 预配置与可选门禁。",
   "category": "files",
   "pluginId": 59110,
   "port": 19900,
-  "version": "0.3.1",
+  "version": "0.3.2",
   "author": "zh8416",
   "source": "https://github.com/zh8416/xmhub-apps",
   "license": "GPL-3.0-or-later",

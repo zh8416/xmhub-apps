@@ -6414,7 +6414,7 @@ html {
         }
       }
 
-/* ===== SSH客户端：xterm 基础样式（xterm.js 5.5.0，MIT 许可） ===== */
+/* ===== SSH 终端：xterm 基础样式（xterm.js 5.5.0，MIT 许可） ===== */
 /**
  * Copyright (c) 2014 The xterm.js authors. All rights reserved.
  * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)
@@ -6634,7 +6634,7 @@ html {
     position: relative;
 }
 
-/* ===== SSH客户端：业务样式 ===== */
+/* ===== SSH 终端：业务样式 ===== */
 .ssh-mono { font-family: "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", "Noto Sans Mono CJK SC", monospace; }
 .ssh-mono textarea, textarea.ssh-mono { font-family: "Cascadia Mono", "Consolas", "Menlo", "DejaVu Sans Mono", monospace; font-size: 12px; }
 textarea.hg-input:not(.ssh-copy-text) {
@@ -6818,12 +6818,12 @@ textarea.hg-input:not(.ssh-copy-text) {
   .ssh-lock-card { padding: 22px 18px 18px; }
 }
 
-/* ===== SSH客户端：按键条收起时的终端高度 ===== */
+/* ===== SSH 终端：按键条收起时的终端高度 ===== */
 .ssh-term-panel.keybar-open .ssh-term-body {
   height: clamp(300px, calc(var(--hg-desktop-viewport-height, 100dvh) - 390px), 780px);
 }
 
-/* ===== SSH客户端：手机端布局优化 ===== */
+/* ===== SSH 终端：手机端布局优化 ===== */
 @media (max-width: 640px) {
   #sshAppShell .hg-status-strip { display: none !important; }
   #sshAppShell .hg-wb-toolbar { flex-wrap: nowrap; align-items: center; gap: 8px; }
@@ -6837,7 +6837,7 @@ textarea.hg-input:not(.ssh-copy-text) {
   .ssh-tabbar { min-height: 40px; padding: 5px 8px; }
 }
 
-/* ===== SSH客户端：工具栏字号按钮 ===== */
+/* ===== SSH 终端：工具栏字号按钮 ===== */
 .ssh-toolbar-actions {
   display: flex; align-items: center; gap: 6px; flex: 0 0 auto;
 }
@@ -6846,7 +6846,7 @@ textarea.hg-input:not(.ssh-copy-text) {
 }
 .ssh-font-btn:disabled { opacity: 0.45; cursor: not-allowed; }
 
-/* ===== SSH客户端：预设命令按钮条 ===== */
+/* ===== SSH 终端：预设命令按钮条 ===== */
 .ssh-preset-bar {
   display: flex; align-items: center; gap: 6px;
   padding: 6px 10px;
@@ -6868,7 +6868,7 @@ textarea.hg-input:not(.ssh-copy-text) {
 }
 .ssh-preset-btn:active { transform: translateY(1px); }
 
-/* ===== SSH客户端：状态栏操作区与复制面板 ===== */
+/* ===== SSH 终端：状态栏操作区与复制面板 ===== */
 .ssh-status-actions { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
 .ssh-copy-dialog { width: min(720px, calc(100vw - 24px)); }
 .ssh-copy-text {
@@ -6879,10 +6879,10 @@ textarea.hg-input:not(.ssh-copy-text) {
   -webkit-user-select: text; user-select: text;
 }
 
-/* ===== SSH客户端：终端占满更多垂直空间 ===== */
+/* ===== SSH 终端：终端占满更多垂直空间 ===== */
 #sshAppShell .hg-main { padding-bottom: 20px; }
 
-/* ===== SSH客户端：终端全屏 ===== */
+/* ===== SSH 终端：终端全屏 ===== */
 .ssh-term-panel.is-fullscreen {
   position: fixed;
   inset: 0;

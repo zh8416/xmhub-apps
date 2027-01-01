@@ -6414,7 +6414,7 @@ html {
         }
       }
 
-/* ===== SSH客户端：xterm 基础样式（xterm.js 5.5.0，MIT 许可） ===== */
+/* ===== SSH 终端：xterm 基础样式（xterm.js 5.5.0，MIT 许可） ===== */
 /**
  * Copyright (c) 2014 The xterm.js authors. All rights reserved.
  * Copyright (c) 2012-2013, Christopher Jeffrey (MIT License)
@@ -6634,7 +6634,7 @@ html {
     position: relative;
 }
 
-/* ===== HDMI大屏投放：业务样式 ===== */
+/* ===== HDMI 投屏：业务样式 ===== */
 .hc-now-card {
   border-radius: 18px; border: 1px solid var(--border-hairline);
   background: var(--surface-glass-2-fallback, #FFFFFF);
@@ -6718,7 +6718,7 @@ html {
   .hc-cast-bar { bottom: 8px; }
 }
 
-/* ===== HDMI大屏投放 0.2.0：门禁与初始页 ===== */
+/* ===== HDMI 投屏 0.2.0：门禁与初始页 ===== */
 .hc-lock-gate {
   position: fixed; inset: 0; z-index: 3000;
   display: flex; align-items: center; justify-content: center;

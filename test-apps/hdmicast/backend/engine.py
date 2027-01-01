@@ -1,4 +1,4 @@
-"""HDMI 大屏投放插件 —— 投片、遥控、规格预检、静音、CEC 与初始页引擎（GPL-3.0-or-later）。
+"""HDMI 投屏插件 —— 投片、遥控、规格预检、静音、CEC 与初始页引擎（GPL-3.0-or-later）。
 
 设计约束：
 1. 仅通过系统 D-Bus 服务 com.minas.hdmisrv 控制官方 HDMI 播放器；
@@ -27,7 +27,7 @@ from pathlib import Path
 
 import dashboard
 
-VERSION = '0.3.1'
+VERSION = '0.3.2'
 
 BASE = Path('/data/backup/plugins/hdmicast')
 STATE = BASE / 'state'
@@ -1003,7 +1003,7 @@ def auth_unlock(password: str, owner: str) -> dict:
         _UNLOCK[token] = {'created': now, 'last': now}
         devices = len(_UNLOCK)
     audit(owner, 'unlock_ok', 'devices=%d' % devices)
-    log('已通过局域网管理密码解锁 HDMI 大屏投放（当前解锁设备 %d 台）' % devices)
+    log('已通过局域网管理密码解锁 HDMI 投屏（当前解锁设备 %d 台）' % devices)
     return {'ok': True, 'token': token, 'unlockedDevices': devices}
 
 

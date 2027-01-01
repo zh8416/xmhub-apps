@@ -13,10 +13,10 @@
   <meta name="plugin-ui-engine" content="react-hyperglass" />
   <meta name="m5c-ui-engine" content="react-hyperglass" />
   <meta name="theme-color" content="#F2F5F9" />
-  <title>HDMI大屏投放</title>
+  <title>HDMI 投屏</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
-  <link rel="stylesheet" href="./styles.css?v=0.3.1" />
+  <link rel="stylesheet" href="./styles.css?v=0.3.2" />
 </head>
 <body>
   <div id="root" class="plugin-workbench-mount" data-workbench-root="true" data-m5c-workbench-root="true">
@@ -28,7 +28,7 @@
             <div class="hg-brand-zone">
               <button id="returnToMarket" data-return-to-market="true" class="hg-btn hg-btn-glass hg-btn-return" type="button" aria-label="返回插件市场" title="返回插件市场"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="11 18 5 12 11 6"></polyline></svg><span>返回<span class="hg-topbar-btn-label">插件市场</span></span></button>
               <img class="hg-brand-logo" src="./icon.png" alt="" />
-              <h1 class="hg-brand-title">HDMI大屏投放</h1>
+              <h1 class="hg-brand-title">HDMI 投屏</h1>
             </div>
             <div class="hg-topbar-actions">
               <button id="btnGateLock" class="hg-btn hg-btn-glass hg-btn-sm" type="button" hidden>锁定</button>
@@ -57,7 +57,7 @@
           </div>
 
           <div class="hg-wb-toolbar">
-            <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="HDMI大屏投放功能页签">
+            <div class="hg-segmented hg-segmented-group" role="tablist" aria-label="HDMI 投屏功能页签">
               <button type="button" class="hg-segmented-btn is-active" data-page="remote" role="tab" aria-current="page">电视遥控</button>
               <button type="button" class="hg-segmented-btn" data-page="files" role="tab">文件投放</button>
               <button type="button" class="hg-segmented-btn" data-page="banner" role="tab">初始页</button>
@@ -307,7 +307,7 @@
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于 HDMI 大屏投放</h2><p class="hg-plugin-kicker">插件版本 0.3.1 · HDMI 直连播放</p></div>
+                <div><h2 class="hg-dm-panel-title">关于 HDMI 投屏</h2><p class="hg-plugin-kicker">插件版本 0.3.2 · HDMI 直连播放</p></div>
               </div>
               <div class="hg-dm-panel-body">
                 <p><strong>功能</strong>：把 NAS 里的视频投到 HDMI 电视/显示器，用手机或电脑遥控播放；支持多选连播、进度拖动、倍速、音量与静音控制，并可自定义待机初始页。</p>
@@ -331,7 +331,7 @@
       <div id="lockGate" class="hc-lock-gate" hidden>
         <div class="hc-lock-card">
           <div class="hc-lock-icon">🔒</div>
-          <h2 class="hc-lock-title">HDMI 大屏投放</h2>
+          <h2 class="hc-lock-title">HDMI 投屏</h2>
           <p class="hc-lock-sub">请输入插件市场的局域网管理密码以解锁</p>
           <input id="gatePassword" class="hg-input" type="password" autocomplete="current-password" placeholder="局域网管理密码" />
           <p id="gateError" class="hg-modal-warn-box" role="alert" hidden></p>
@@ -342,6 +342,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=0.3.1" defer></script>
+  <script src="app.js?v=0.3.2" defer></script>
 </body>
 </html>

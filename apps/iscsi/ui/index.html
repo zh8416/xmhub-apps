@@ -13,7 +13,7 @@
   <meta name="plugin-ui-engine" content="react-hyperglass" />
   <meta name="m5c-ui-engine" content="react-hyperglass" />
   <meta name="theme-color" content="#F2F5F9" />
-  <title>iSCSI 存储</title>
+  <title>iSCSI 块存储</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
   <link rel="stylesheet" href="./styles.css?v=24864529a2b93a19" />
@@ -28,7 +28,7 @@
             <div class="hg-brand-zone">
               <button id="returnToMarket" data-return-to-market="true" class="hg-btn hg-btn-glass hg-btn-return" type="button" aria-label="返回插件市场" title="返回插件市场"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="11 18 5 12 11 6"></polyline></svg><span>返回<span class="hg-topbar-btn-label">插件市场</span></span></button>
               <img class="hg-brand-logo" src="./icon.png" alt="" />
-              <h1 class="hg-brand-title">iSCSI 存储</h1>
+              <h1 class="hg-brand-title">iSCSI 块存储</h1>
             </div>
             <div class="hg-topbar-actions">
               <button id="refresh" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-label="刷新">
@@ -214,7 +214,7 @@
                 <p><strong>3. 在电脑上连接</strong><br>
                 打开 Windows 的「iSCSI 发起程序」（开始菜单直接搜索即可）：</p>
                 <ul>
-                  <li>切到「发现」→「发现门户」，填入 NAS 的 IP 地址（如 <code>10.20.3.10</code>）；</li>
+                  <li>切到「发现」→「发现门户」，填入 NAS 的 IP 地址（如 <code>192.168.1.10</code>）；</li>
                   <li>切到「目标门户」，选中刚创建的 Target（列表里那串以 <code>iqn.</code> 开头的名称），点「连接」；如果设置了密码，点「高级」勾选 CHAP 并填入用户名和密码；</li>
                   <li>提示连接成功后，打开「磁盘管理」（右键开始菜单即可找到），会看到一块「未知」的新磁盘：右键初始化 → 新建简单卷 → 一路下一步格式化，就能在「此电脑」里看到新盘符，直接用了。</li>
                 </ul>
@@ -249,7 +249,7 @@
             </section>
           </section>
 
-          <footer class="hg-plugin-kicker" id="pluginVersion">插件版本 1.0.26 · iSCSI 网络硬盘</footer>
+          <footer class="hg-plugin-kicker" id="pluginVersion">插件版本 1.0.27 · iSCSI 块存储</footer>
         </main>
       </div>
 
@@ -287,6 +287,6 @@
       </div>
     </div>
   </div>
-  <script src="app.js?v=1.0.26" defer></script>
+  <script src="app.js?v=1.0.27" defer></script>
 </body>
 </html>

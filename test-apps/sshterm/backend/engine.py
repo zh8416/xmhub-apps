@@ -1,4 +1,4 @@
-"""SSH 客户端插件 —— 多会话终端、凭据加密与安全解锁引擎（GPL-3.0-or-later）。
+"""SSH 终端插件 —— 多会话终端、凭据加密与安全解锁引擎（GPL-3.0-or-later）。
 
 设计约束：
 1. 进入插件必须输入插件市场「局域网管理密码」解锁，未解锁不暴露会话、密钥与连接能力；
@@ -29,7 +29,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.1.0'
+VERSION = '0.1.1'
 
 BASE = Path('/data/backup/plugins/sshterm')
 STATE = BASE / 'state'
@@ -442,7 +442,7 @@ def auth_unlock(password: str, owner: str) -> dict:
         _UNLOCK[token] = {'created': now, 'last': now}
         devices = len(_UNLOCK)
     audit(owner, 'unlock_ok', {'devices': devices})
-    log('已通过局域网管理密码解锁 SSH 客户端（当前解锁设备 %d 台）' % devices)
+    log('已通过局域网管理密码解锁 SSH 终端（当前解锁设备 %d 台）' % devices)
     return {'ok': True, 'token': token, 'idleMinutes': cfg['idleLockMinutes'],
             'unlockedDevices': devices}
 
@@ -461,7 +461,7 @@ def auth_lock(owner: str, token: str = '') -> dict:
         _UNLOCK.clear()
     disconnect_all()
     audit(owner, 'lock_all')
-    log('已锁定 SSH 客户端并断开全部会话')
+    log('已锁定 SSH 终端并断开全部会话')
     return {'ok': True}
 
 

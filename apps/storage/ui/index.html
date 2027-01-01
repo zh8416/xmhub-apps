@@ -13,7 +13,7 @@
   <meta name="plugin-ui-engine" content="react-hyperglass" />
   <meta name="m5c-ui-engine" content="react-hyperglass" />
   <meta name="theme-color" content="#F2F5F9" />
-  <title>存储与重复文件治理</title>
+  <title>存储分析</title>
   <link rel="icon" type="image/png" href="./icon.png" />
   <script src="./theme-init.js"></script>
   <link rel="stylesheet" href="./styles.css?v=24864529a2b93a19" />
@@ -28,7 +28,7 @@
             <div class="hg-brand-zone">
               <button id="returnToMarket" data-return-to-market="true" class="hg-btn hg-btn-glass hg-btn-return" type="button" aria-label="返回插件市场" title="返回插件市场"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="19" y1="12" x2="5" y2="12"></line><polyline points="11 18 5 12 11 6"></polyline></svg><span>返回<span class="hg-topbar-btn-label">插件市场</span></span></button>
               <img class="hg-brand-logo" src="./icon.png" alt="" />
-              <h1 class="hg-brand-title">存储与重复文件治理</h1>
+              <h1 class="hg-brand-title">存储分析</h1>
             </div>
             <div class="hg-topbar-actions">
               <button id="topRefresh" class="hg-btn hg-btn-glass hg-btn-sm" type="button" aria-label="刷新"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="23 4 23 10 17 10"></polyline><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path></svg><span>刷新</span></button>
@@ -87,7 +87,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">按文件类型占用</h2></div>
               <div id="ovTypes" class="hg-plugin-info-list"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.4.17 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="overviewVersion">插件版本 0.4.18 · 存储分析</footer>
           </section>
 
           <section id="page-dup" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -104,7 +104,7 @@
               </div>
               <div id="dupRows" class="st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.4.17 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="dupVersion">插件版本 0.4.18 · 存储分析</footer>
           </section>
 
           <section id="page-filetypes" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -126,7 +126,7 @@
                 </div>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="filetypesVersion">插件版本 0.4.17 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="filetypesVersion">插件版本 0.4.18 · 存储分析</footer>
           </section>
 
           <section id="page-large" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -134,7 +134,7 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">大文件排行</h2></div>
               <div id="largeRows" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.4.17 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="largeVersion">插件版本 0.4.18 · 存储分析</footer>
           </section>
 
           <section id="page-trash" class="hg-workbench-stack page" role="tabpanel" hidden>
@@ -158,13 +158,13 @@
               <div class="hg-dm-panel-head"><h2 class="hg-dm-panel-title">操作记录</h2></div>
               <div id="opList" class="hg-plugin-info-list st-scroller"></div>
             </section>
-            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.4.17 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="trashVersion">插件版本 0.4.18 · 存储分析</footer>
           </section>
 
           <section id="page-about" class="hg-workbench-stack page" role="tabpanel" hidden>
             <section class="hg-dm-panel">
               <div class="hg-dm-panel-head">
-                <div><h2 class="hg-dm-panel-title">关于存储与重复文件治理</h2><p class="hg-plugin-kicker">插件版本 0.4.17 · 用户数据治理版</p></div>
+                <div><h2 class="hg-dm-panel-title">关于存储分析</h2><p class="hg-plugin-kicker">插件版本 0.4.18 · 用户数据治理版</p></div>
               </div>
               <div class="hg-modal-body" style="padding:0">
                 <p><strong>范围</strong>：所有统计、预览与文件操作严格限定在机主数据目录 <code>/home/机主ID/pool0/data/</code> 及其子目录，不排查系统文件。</p>
@@ -175,7 +175,7 @@
                 <p><strong>缩略图与预览</strong>：图片和视频缩略图按需由 ffmpeg 生成并缓存；点击缩略图可在弹窗中预览图片或视频。视频默认原片直出、由客户端解码播放，不在 NAS 上转码。</p>
               </div>
             </section>
-            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.4.17 · 存储与重复文件治理</footer>
+            <footer class="hg-plugin-kicker" id="aboutVersion">插件版本 0.4.18 · 存储分析</footer>
           </section>
         </main>
       </div>
@@ -299,6 +299,6 @@
       </div>
     </div>
     </div>
-  <script src="app.js?v=0.4.17" defer></script>
+  <script src="app.js?v=0.4.18" defer></script>
 </body>
 </html>

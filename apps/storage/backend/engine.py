@@ -1,4 +1,4 @@
-"""存储与重复文件治理 —— 用户数据目录内的分析与回收站引擎（GPL-3.0-or-later）。
+"""存储分析 —— 用户数据目录内的分析与回收站引擎（GPL-3.0-or-later）。
 
 设计约束：
 1. 官方 SQLite 索引库一律只读打开（mode=ro），绝不写入 /nas/sys 或 /etc/nas；
@@ -19,7 +19,7 @@ import threading
 import time
 from pathlib import Path
 
-VERSION = '0.4.17'
+VERSION = '0.4.18'
 BASE = Path('/data/backup/plugins/storage')
 STATE = BASE / 'state'
 THUMB_DIR = STATE / 'thumbs'

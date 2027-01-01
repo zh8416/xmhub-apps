@@ -1,4 +1,4 @@
-/* USB备份 —— 类群晖 USB Copy 管理界面（GPL-3.0-or-later）
+/* 移动备份 —— 类群晖 USB Copy 管理界面（GPL-3.0-or-later）
  * 外观与交互沿用 HyperGlass 设计系统。
  */
 (function () {

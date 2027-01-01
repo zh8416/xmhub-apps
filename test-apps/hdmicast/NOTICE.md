@@ -1,4 +1,4 @@
-# NOTICE（HDMI 大屏投放）
+# NOTICE（HDMI 投屏）
 
 本插件为 `xmhub-apps` 仓库（https://github.com/zh8416/xmhub-apps）的一部分，
 整体以 **GPL-3.0-or-later**（GNU 通用公共许可证第 3 版或更新版本）发布。
