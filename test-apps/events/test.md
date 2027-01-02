@@ -8,18 +8,17 @@
 
 | 项目 | 内容 |
 |---|---|
-| 源码仓库 | https://github.com/zh8416/xmhub-apps（目录 `apps/events`） |
-| 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
-| sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
-| 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.4.1` / `plugin-events-v0.4.1` |
-| 安装包 | `events-0.4.1.mihub`（224,615 bytes）；包体 `package.zip` SHA-256 `4ce214892110447ca412e72591494a9c33014345a858edb9f0af5e7bc76af92f`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 源码仓库 | https://github.com/zh8416/xmhub-apps（目录 `test-apps/events`） |
+| 软件源地址（catalog-test） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog-test/catalog.json |
+| 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `de1885fa12dbb0b84f2f9d8a2c6a6e4427cf2bb471acd967ffec93f6f4cbf76f`（测试源独立密钥） |
+| 当前版本 / Release | `0.4.2` / `plugin-events-v0.4.2` |
+| 安装包 | `events-0.4.2.mihub`（224,614 bytes）；资产 SHA-256 `62903b98cea2a0de80cf3df69f56c001666cb0354c88c057b67d6bbd96740efc`（与 `catalog.json` 一致） |
 
 > 0.2.6 仅将插件显示名称改为「事件通知中心(测试)」，便于暂缓调试期间在扩展市场与桌面入口区分；功能与 0.2.5 一致。
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59106`、`port=19895`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
-发布流程使用仓库内 `.github/workflows/release.yml`，固定提交 Hub SDK 执行 `publish`，自动签名、发 Release 并更新 `catalog` 分支；私钥仅存于 GitHub Actions Secret。
+发布流程使用仓库根目录的 `.github/workflows/release.yml`（`source=test`），由 `scripts/publish_apps.py` 调用固定提交的 Hub SDK 打包签名、发 Release 并更新 `catalog-test` 分支；私钥仅存于 GitHub Actions Secret。
 
 ## 0.3.0 日志归集与消息提醒重整
 

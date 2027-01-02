@@ -6,8 +6,9 @@
 
 | 项目 | 内容 |
 |---|---|
-| 源码仓库 | https://github.com/zh8416/xmhub-apps（目录 `apps/sshterm`，尚未推送，待实机验收通过后入库） |
-| 当前版本 | `0.1.0`（开发版，离线部署到 10.20.3.10 验收中） |
+| 源码仓库 | https://github.com/zh8416/xmhub-apps（目录 `test-apps/sshterm`） |
+| 当前版本 / Release | `0.1.1` / `plugin-sshterm-v0.1.1`（测试源） |
+| 安装包 | `sshterm-0.1.1.mihub`（473,510 bytes）；资产 SHA-256 `8b308f69396a8f6c93a6a7cae8639d39a876c9e34182d8f12b3386a1d5c78036`（与 `catalog.json` 一致） |
 | 契约与架构 | `pluginId=59109`、`port=19899`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later；随包 xterm.js 5.5.0 / addon-fit 0.10.0 为 MIT，见 `NOTICE.md` |
 
@@ -37,7 +38,7 @@
     - 离线安装：自构建并以仓库源密钥签名的 `sshterm-0.1.0.mihub` 经 Hub 手动安装接口安装成功（`operationStatus: succeeded`，签名状态 `thirdParty`，指纹 `371e1235…`）；服务 `xmhub-sshterm` 为 `active`，已在 Hub 面板显示「SSH 终端」并带新图标
     - 解锁：PBKDF2 校验通过、错误密码被拒、连续 5 次失败锁定 60 秒、手动锁定后令牌立即失效并断开全部会话
     - 会话：内置「本机 SSH」；新建/编辑/删除密码会话、清除密码校验、域名 + 端口会话、越权公网 IP 拒绝；删除内置会话被拒
-    - 终端：本机 SSH（127.0.0.1:22，固件 root 空密码）直连输出正常；10.20.0.1（iStoreOS）密码自动登录成功并可执行命令；多标签切换与关闭、窗口尺寸调整
+    - 终端：本机 SSH（127.0.0.1:22，固件 root 空密码）直连输出正常；`<JUMP_IP>`（iStoreOS）密码自动登录成功并可执行命令；多标签切换与关闭、窗口尺寸调整
     - 密钥：OpenSSH ed25519 与 PEM RSA 导入并转换成功；PKCS#8 与带口令私钥返回明确拒绝提示；生成 Ed25519 密钥、复制公钥、删除密钥
     - 界面（Edge CDP，桌面 1500×950 与 390×844 触屏模拟）：顶栏与通知中心、页签、终端、状态栏、快捷键条在一屏内；粘滞 Ctrl 组合与 Esc/Enter/方向键等按钮生效；会话表单、设置保存、锁定/解锁全程无 JS 报错
   - 待用户实测：真实手机 App 通道（内网 / 外网经小米云）下的长轮询稳定性与布局手感

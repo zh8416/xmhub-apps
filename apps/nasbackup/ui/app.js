@@ -836,9 +836,9 @@ function openTaskModal(id) {
   byId('fName').value = t ? t.name : '';
   byId('fSource').textContent = t ? (t.source || '点击逐层选择…') : '点击逐层选择…';
   byId('fSource').dataset.value = t ? t.source : '';
-  byId('fRemoteHost').value = t ? (r.host || '') : '10.20.2.3';
-  byId('fRemoteModule').value = t ? (r.module || '') : 'NetBackup';
-  byId('fRemoteUser').value = t ? (r.username || '') : 'ax';
+  byId('fRemoteHost').value = t ? (r.host || '') : '192.168.1.10';
+  byId('fRemoteModule').value = t ? (r.module || '') : 'BackupShare';
+  byId('fRemoteUser').value = t ? (r.username || '') : 'backup';
   byId('fRemotePass').value = '';
   setLocationMode(loc, false);
   byId('fRemotePort').value = t ? (r.port || (loc === 'rsync' ? 873 : 5005)) : '873';

@@ -12,12 +12,12 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.26` / `plugin-iscsi-v1.0.26` |
-| 安装包 | `iscsi-1.0.26.mihub`（1,303,449 bytes）；包体 `package.zip` SHA-256 `45446cc70f0ec6ba75928187529160f398f4dfb96869b3af197500ebf0647e30`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 当前版本 / Release | `1.0.28` / `plugin-iscsi-v1.0.28` |
+| 安装包 | `iscsi-1.0.28.mihub`（发版后回填大小与资产 SHA-256） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59103`、`port=19890`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；随包二进制出处与许可见仓库 `NOTICE.md` |
 
-发布流程使用仓库内 `.github/workflows/release.yml`，固定提交 Hub SDK 执行 `publish`，自动签名、发 Release 并更新 `catalog` 分支；私钥仅存于 GitHub Actions Secret。
+发布流程使用仓库根目录的 `.github/workflows/release.yml`（`source=stable`），由 `scripts/publish_apps.py` 调用固定提交的 Hub SDK 打包签名、发 Release 并更新 `catalog` 分支；私钥仅存于 GitHub Actions Secret。
 
 ## 功能简介
 

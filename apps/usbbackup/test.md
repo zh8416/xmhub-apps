@@ -12,12 +12,12 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `1.0.20` / `plugin-usbbackup-v1.0.20` |
-| 安装包 | `usbbackup-1.0.20.mihub`（235,294 bytes）；包体 `package.zip` SHA-256 `df134cc8bfcb72f95af34629a113b2d912642ea2834ec96365d81ed778509e34`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 当前版本 / Release | `1.0.21` / `plugin-usbbackup-v1.0.21` |
+| 安装包 | `usbbackup-1.0.21.mihub`（324,219 bytes）；资产 SHA-256 `9bcab9ffcde518ff16caca51da21a150c4c1886b627b14f02edb5416f8de020e`（与 `catalog.json` 一致） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59107`、`port=19897`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
-发布流程使用仓库内 `.github/workflows/release.yml`，固定提交 Hub SDK 执行 `publish`，自动签名、发 Release 并更新 `catalog` 分支；私钥仅存于 GitHub Actions Secret。
+发布流程使用仓库根目录的 `.github/workflows/release.yml`（`source=stable`），由 `scripts/publish_apps.py` 调用固定提交的 Hub SDK 打包签名、发 Release 并更新 `catalog` 分支；私钥仅存于 GitHub Actions Secret。
 
 ## 功能简介
 

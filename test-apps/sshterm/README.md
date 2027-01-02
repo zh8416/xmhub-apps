@@ -1,4 +1,4 @@
-# SSH 终端（xmhub-apps/sshterm）
+# SSH 终端（test-apps/sshterm）
 
 面向 [Xiaomi NAS Plugin Hub](https://github.com/zhao0349/xiaomi-nas-plugin-hub) 的独立扩展：把 NAS 变成一个多会话 SSH 终端，类似 Pc 上的终端客户端工具，支持会话管理、密码与私钥登录，适合在内网或经小米智能存储 App 远程管理路由器、交换机、群晖等设备。
 

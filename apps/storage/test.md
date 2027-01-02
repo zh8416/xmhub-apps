@@ -12,12 +12,12 @@
 | 软件源地址（catalog） | https://raw.githubusercontent.com/zh8416/xmhub-apps/catalog/catalog.json |
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
-| 当前版本 / Release | `0.4.17` / `plugin-storage-v0.4.17` |
-| 安装包 | `storage-0.4.17.mihub`（249,165 bytes）；包体 `package.zip` SHA-256 `4b7ab9b961cd3aa68996e1eb50db93dc51befdc37af806b3de4b13d04c3e67c8`（外层 `.mihub` 含 ECDSA 随机签名，每次打包哈希不同） |
+| 当前版本 / Release | `0.4.18` / `plugin-storage-v0.4.18` |
+| 安装包 | `storage-0.4.18.mihub`（337,367 bytes）；资产 SHA-256 `22565854a54d78e21d198c7794bb963435ce13ca41deba82828a2c6b698cdcff`（与 `catalog.json` 一致） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59105`、`port=19894`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；无随包二进制，见 `NOTICE.md` |
 
-发布流程使用仓库内 `.github/workflows/release.yml`，固定提交 Hub SDK 执行 `publish`，自动签名、发 Release 并更新 `catalog` 分支；私钥仅存于 GitHub Actions Secret。
+发布流程使用仓库根目录的 `.github/workflows/release.yml`（`source=stable`），由 `scripts/publish_apps.py` 调用固定提交的 Hub SDK 打包签名、发 Release 并更新 `catalog` 分支；私钥仅存于 GitHub Actions Secret。
 
 ## 功能简介
 

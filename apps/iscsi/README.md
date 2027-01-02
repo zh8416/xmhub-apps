@@ -45,14 +45,10 @@ systemctl daemon-reload
 
 ## 本地开发与发布
 
-```sh
-python download_plugin_sdk.py 1.6.1 --output xmhub-plugin.pyz
-python xmhub-plugin.pyz check .
-python xmhub-plugin.pyz dev . --port 8000
-python xmhub-plugin.pyz pack . --unsigned --out ./dist
-```
+本插件已并入多应用仓库 `zh8416/xmhub-apps`，位于 `apps/iscsi/`，由仓库根目录统一打包与发布：
 
-正式发布：统一签名私钥仅存于 GitHub Actions Secret `PLUGIN_SOURCE_SIGNING_KEY`，触发仓库的 `.github/workflows/release.yml`（如 `-f apps=iscsi`）；工作流调用 `scripts/publish_apps.py` 与固定提交的 Hub SDK，自动打包签名、发布 `plugin-iscsi-v<版本>` Release 并更新 `catalog` 分支。
+- 本地离线开发包（仅调试用）：在仓库根目录使用固定提交的 Hub SDK 执行 `check` 与 `pack --unsigned`，不要提交签名私钥。
+- 正式发布：统一签名私钥仅存于 GitHub Actions Secret `PLUGIN_SOURCE_SIGNING_KEY`，在仓库根目录手动触发 `.github/workflows/release.yml`，选择 `source=stable` 且 `apps=iscsi`；工作流调用 `scripts/publish_apps.py` 与固定提交的 Hub SDK，自动打包签名、发布 `plugin-iscsi-v<版本>` Release 并更新 `catalog` 分支。
 
 ## 许可
 
