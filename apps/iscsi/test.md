@@ -13,7 +13,7 @@
 | sourceId | `605beceaf5879c3d6d7ca5699ff108a0cf0b47cd4e638a7932c2d7019fa0dc45` |
 | 签名算法与公钥指纹 | ECDSA P-256，SHA-256 指纹 `371e1235ffea5dfe417d0283982101810efb2c0b8a3496c97d744f2386249375` |
 | 当前版本 / Release | `1.0.28` / `plugin-iscsi-v1.0.28` |
-| 安装包 | `iscsi-1.0.28.mihub`（发版后回填大小与资产 SHA-256） |
+| 安装包 | `iscsi-1.0.28.mihub`（1,403,557 bytes）；资产 SHA-256 `9d6abbf47af8b984471b299530b581a943210235c40ad2a4a81bf513c9aeabad`（与 `catalog.json` 一致） |
 | 契约与架构 | bundle-v1 / `.mihub`、`pluginId=59103`、`port=19890`、`architecture=linux-arm64`、`minHubVersion=1.3.4`、`dataVersion=1` |
 | 许可 | GPL-3.0-or-later（原创代码）；随包二进制出处与许可见仓库 `NOTICE.md` |
 
